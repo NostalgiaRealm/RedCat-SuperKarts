@@ -412,6 +412,8 @@ async function runRace(d) {
         // the driving handler's input (0x4325b0): device 1 keyboard ramps / 3 analog, steer -100..100, throttle 0..100
         device: race.m.i32[DATA.DEVICE >> 2], steer: +race.m.f32[0x0053bd70 >> 2].toFixed(1), throttle: +race.m.f32[0x0053bd74 >> 2].toFixed(1), kmh: race.m.i32[0x0053be34 >> 2],
         flight: race.flight.state(),
+        // the game's heap (win32.js Heap): its top above HEAP_BASE, bytes in use, VirtualAlloc pages, and the room between
+        heap: host.heap && { top: host.heap.bump - race.m.layout.HEAP_BASE, inUse: host.heap.bytesInUse, pages: race.m.layout.MEM_PAGES * 65536 - host.heap.pageBump, room: host.heap.pageBump - host.heap.bump },
         // the renders without an object pass (render-replay.js): pause and flight renders, karts put back, parts drawn off their body
         replay: race.renderReplay && { ...race.renderReplay.stats },
         // the sound's clock (soundUs): the game time kept out of it while the page held the sound, the music's place

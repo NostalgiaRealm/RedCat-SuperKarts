@@ -13,7 +13,7 @@
 // same place. On the game-over screen (phase 6, a Tijdrace out of time; it waits for a key without a time-out) it
 // presses Enter after 2 s, so that path ends with finished=0.
 import { writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { makeRace, VK } from './full-race-gaps-lib.mjs';
 import { writeHandoff, readResult } from '../../source/host/race-handoff.js';
 import { ROOT, expectedPatch, defaultSettings, text, jsModule } from './race-handoff-lib.mjs';
@@ -22,7 +22,7 @@ const opt = (name, def) => {
   const k = process.argv.indexOf('--' + name);
   return k < 0 ? def : process.argv[k + 1];
 };
-const OUT = join(ROOT, opt('out', 'evidence/checks/race-handoff'));
+const OUT = resolve(ROOT, opt('out', 'evidence/checks/race-handoff'));   // an absolute --out stays absolute
 mkdirSync(OUT, { recursive: true });
 const config = { country: Number(opt('country', 0)), character: Number(opt('character', 0)), raceType: Number(opt('race', 0)), difficulty: Number(opt('difficulty', 1)) };
 const BUDGET = Number(opt('budget', 40000));
@@ -32,6 +32,8 @@ const settings = await defaultSettings();
 const save = { bestTimes: recordMs ? { [`lap_record_e${config.country}`]: Number(recordMs), [`race_record_e${config.country}`]: Number(opt('race-record-ms', 99999999)) } : {} };
 
 const r = await makeRace({ etappe: config.country, car: config.character, limit: 400000 });
+// the game's heap (source/host/win32.js Heap): bump top above HEAP_BASE, bytes in use, VirtualAlloc pages from the top
+const heapNow = () => { const h = r.host.heap; return { top: h.bump - r.m.layout.HEAP_BASE, inUse: h.bytesInUse, pages: r.m.layout.MEM_PAGES * 65536 - h.pageBump, room: h.pageBump - h.bump }; };
 const handoff = writeHandoff(r.vfs, config, save, settings);
 r.race.boot();
 let n = 0;
@@ -71,7 +73,7 @@ for (; ticks < BUDGET; ticks++) {
       offset = (45 + 20 * Math.min(k, 6)) * side;
       offTicks = 0;
     }
-    if (ticks % 400 === 0) sample.push({ tick: r.ctl.tick, sector: p.sector, laps: s.laps, kmh: s.kmh, pos: s.position, x: s.x, z: s.z, ang: +ang.toFixed(2) });
+    if (ticks % 400 === 0) sample.push({ tick: r.ctl.tick, sector: p.sector, laps: s.laps, kmh: s.kmh, pos: s.position, x: s.x, z: s.z, ang: +ang.toFixed(2), heap: heapNow() });
     if (reverse > 0) {
       reverse--;
       if (reverse === 0) offTicks = 160;
@@ -111,11 +113,13 @@ const out = {
   resultMatchesJsPatch: JSON.stringify(result.patch) === JSON.stringify(expected),
   jsSaveAfter: { bestTimes: jsSave.bestTimes, playerPosition: jsSave.playerPosition },
   nextHandoff: { position: nextHandoff.position, records: nextHandoff.records },
-  sample, messages: r.messages.slice(-5),
+  sample, heapAtEnd: heapNow(), messages: r.messages.slice(-5),
 };
 writeFileSync(join(OUT, NAME + '.json'), JSON.stringify(out, null, 1) + '\n');
 writeFileSync(join(OUT, NAME + '.race-exit.ini'), raceIniText);
-const line = `${NAME}: ended ${ended} exit ${r.race.exitCode} after ${ticks} ticks (${(wallMs / 1000).toFixed(1)} s), stucks ${stucks}; laps ${JSON.stringify(laps.map((l) => [l.lap, l.virtualMs, l.fastestLap]))}\n` +
+const mb = (b) => (b / 1048576).toFixed(2) + ' MB';
+const hb = sample.find((x) => x.heap)?.heap, he = out.heapAtEnd;
+const line = `${NAME}: ended ${ended} exit ${r.race.exitCode} after ${ticks} ticks (${(wallMs / 1000).toFixed(1)} s), heap top ${hb ? mb(hb.top) : '?'} -> ${mb(he.top)}, in use ${hb ? mb(hb.inUse) : '?'} -> ${mb(he.inUse)}, pages ${mb(he.pages)}, room left ${mb(he.room)}, stucks ${stucks}; laps ${JSON.stringify(laps.map((l) => [l.lap, l.virtualMs, l.fastestLap]))}\n` +
   `  exit writes: ${exitWrites.map(([, , s, k, v]) => `${s}.${k}=${v}`).join('; ')}\n` +
   `  readResult ${JSON.stringify(result)} = JS patch: ${out.resultMatchesJsPatch}\n` +
   `  JS save after applyRaceResult: ${JSON.stringify(out.jsSaveAfter)}; next handoff: ${JSON.stringify(out.nextHandoff)}`;

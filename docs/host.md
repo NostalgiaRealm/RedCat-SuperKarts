@@ -297,6 +297,23 @@ did goes to the page in CTRL.SAFE_STUCK, SAFE_NPC and SAFE_KEYS and in the worke
 checks the bindings changed during a race, P and Esc as bindings, the stuck recovery's input (Shift, the pedals) and
 focus loss by race phase (the original's P in phases 0, 1, 8; the runner's hold on the result screens 3 and 6).
 
+## Memory
+
+Measured 2026-12-10. **The game's heap** (`win32.js` `Heap`) runs from HEAP_BASE (24 MB) to the end of the 192 MB wasm
+memory, 168 MB, with VirtualAlloc's pages taken from the top. Freed blocks are reused for the same rounded size; the
+bump pointer never moves back. A race needs 26 to 35 MB of it (2 to 3 MB of pages): about 1 MB more during the first
+lap (sounds, effects and voices met for the first time), then level, +0.01 to +0.07 MB over laps 2 to 5 of a whole race
+driven by the test bot on Nederland and Duitsland (`tools/checks/race-handoff-drive.mjs`, its samples carry `heap`). So
+130 MB or more is left at the finish, and at that late rate a race would run for days before the heap filled. **Between
+races** nothing of the game is kept: every race is a new wasm instance with its own memory and heap
+(`source/web/worker.js`), and the page lets the last one go. **Over a whole game** (`tools/check-session-memory.mjs`: 24
+races on one page, every country with every race type, `evidence/checks/session-memory.json`) the page's memory, workers
+and wasm memory included, went from 39 MB after the first race to 91 MB after the last, most of it over the first six
+(one per country), then about 1 MB a race: the game-file cache (`game-files.js` keeps every archive page and file it
+fetched, for later races). It has a ceiling: all races' lists together are about 80 MB (64 MB of `rcs.img` pages, 15 MB
+of whole files; the whole data folder is 188 MB). No race's 192 MB was kept, and every race's heap kept 130 MB or more of
+room. The worker's stats report the heap (`heap`: top, inUse, pages, room).
+
 ## Rendering
 
 No GPU object lives in the game worker (it never returns to its event loop, and a picture made there is never
