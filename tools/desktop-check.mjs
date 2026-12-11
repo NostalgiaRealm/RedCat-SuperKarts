@@ -180,6 +180,11 @@ try{
     assert.equal(r.preferences.contextIsolation,true);assert.equal(r.preferences.sandbox,true);
     return {electron:r.electron,chrome:r.chrome,defaultProfile:path.join(r.appData,'RedCat SuperKarts')};
   });
+  await check('the language chooser opens first; Spelen starts the Dutch edition',async()=>{
+    await page.locator('#chooser').waitFor({state:'visible',timeout:60000});
+    await page.locator('#chooser-options [value=nl]').check();
+    await page.locator('#chooser-play').click();
+  });
   await check('the intro plays and Enter leads to the menu',async()=>{
     await page.waitForFunction(()=>window.rcsk?.state.page==='intro',null,{timeout:60000});
     await page.waitForTimeout(1500);await shot('intro');
