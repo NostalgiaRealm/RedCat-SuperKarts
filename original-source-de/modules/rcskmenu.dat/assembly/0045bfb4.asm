@@ -1,0 +1,16 @@
+; 0045bfb4 TDataModule1_defOptionButtonButtonStateChange
+0045bfb4	55	PUSH EBP
+0045bfb5	8bec	MOV EBP,ESP
+0045bfb7	807d0801	CMP byte ptr [EBP + 0x8],0x1
+0045bfbb	7520	JNZ 0x0045bfdd
+0045bfbd	b201	MOV DL,0x1
+0045bfbf	b02e	MOV AL,0x2e
+0045bfc1	e836f6ffff	CALL 0x0045b5fc
+0045bfc6	a188e14700	MOV EAX,[0x0047e188]
+0045bfcb	8b8080000000	MOV EAX,dword ptr [EAX + 0x80]
+0045bfd1	8a4022	MOV AL,byte ptr [EAX + 0x22]
+0045bfd4	b101	MOV CL,0x1
+0045bfd6	b217	MOV DL,0x17
+0045bfd8	e8cff4ffff	CALL 0x0045b4ac
+0045bfdd	5d	POP EBP
+0045bfde	c20800	RET 0x8

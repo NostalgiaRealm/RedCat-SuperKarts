@@ -1,0 +1,12 @@
+; 0042a268 FUN_0042a268
+0042a268	8b4830	MOV ECX,dword ptr [EAX + 0x30]
+0042a26b	890a	MOV dword ptr [EDX],ECX
+0042a26d	8b4834	MOV ECX,dword ptr [EAX + 0x34]
+0042a270	894a04	MOV dword ptr [EDX + 0x4],ECX
+0042a273	8b4830	MOV ECX,dword ptr [EAX + 0x30]
+0042a276	034838	ADD ECX,dword ptr [EAX + 0x38]
+0042a279	894a08	MOV dword ptr [EDX + 0x8],ECX
+0042a27c	8b4834	MOV ECX,dword ptr [EAX + 0x34]
+0042a27f	03483c	ADD ECX,dword ptr [EAX + 0x3c]
+0042a282	894a0c	MOV dword ptr [EDX + 0xc],ECX
+0042a285	c3	RET

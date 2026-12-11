@@ -1,0 +1,7 @@
+; 0041cc34 FUN_0041cc34
+0041cc34	8b4020	MOV EAX,dword ptr [EAX + 0x20]
+0041cc37	83780800	CMP dword ptr [EAX + 0x8],0x0
+0041cc3b	7506	JNZ 0x0041cc43
+0041cc3d	8b5014	MOV EDX,dword ptr [EAX + 0x14]
+0041cc40	895008	MOV dword ptr [EAX + 0x8],EDX
+0041cc43	c3	RET

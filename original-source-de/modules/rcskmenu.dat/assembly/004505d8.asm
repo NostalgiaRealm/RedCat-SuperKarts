@@ -1,0 +1,3 @@
+; 004505d8 FUN_004505d8
+004505d8	ff4014	INC dword ptr [EAX + 0x14]
+004505db	c3	RET

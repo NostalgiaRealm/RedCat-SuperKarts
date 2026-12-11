@@ -1,0 +1,15 @@
+; 0046fdc4 TfrmSelectCountry_btnRightClick
+0046fdc4	53	PUSH EBX
+0046fdc5	8bd8	MOV EBX,EAX
+0046fdc7	80bb3803000005	CMP byte ptr [EBX + 0x338],0x5
+0046fdce	741d	JZ 0x0046fded
+0046fdd0	b201	MOV DL,0x1
+0046fdd2	b02f	MOV AL,0x2f
+0046fdd4	e823b8feff	CALL 0x0045b5fc
+0046fdd9	fe8338030000	INC byte ptr [EBX + 0x338]
+0046fddf	8bc3	MOV EAX,EBX
+0046fde1	e892faffff	CALL 0x0046f878
+0046fde6	8bc3	MOV EAX,EBX
+0046fde8	e803ffffff	CALL 0x0046fcf0
+0046fded	5b	POP EBX
+0046fdee	c3	RET

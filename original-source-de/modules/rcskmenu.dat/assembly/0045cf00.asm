@@ -1,0 +1,3 @@
+; 0045cf00 FUN_0045cf00
+0045cf00	8a4005	MOV AL,byte ptr [EAX + 0x5]
+0045cf03	c3	RET

@@ -1,0 +1,38 @@
+; 0043c23c FUN_0043c23c
+0043c23c	55	PUSH EBP
+0043c23d	8bec	MOV EBP,ESP
+0043c23f	81c4fcfdffff	ADD ESP,0xfffffdfc
+0043c245	53	PUSH EBX
+0043c246	8985fcfdffff	MOV dword ptr [EBP + 0xfffffdfc],EAX
+0043c24c	33db	XOR EBX,EBX
+0043c24e	c68500feffff00	MOV byte ptr [EBP + 0xfffffe00],0x0
+0043c255	8b85fcfdffff	MOV EAX,dword ptr [EBP + 0xfffffdfc]
+0043c25b	83782c00	CMP dword ptr [EAX + 0x2c],0x0
+0043c25f	7412	JZ 0x0043c273
+0043c261	55	PUSH EBP
+0043c262	8b85fcfdffff	MOV EAX,dword ptr [EBP + 0xfffffdfc]
+0043c268	8b10	MOV EDX,dword ptr [EAX]
+0043c26a	ff5234	CALL dword ptr [EDX + 0x34]
+0043c26d	e82affffff	CALL 0x0043c19c
+0043c272	59	POP ECX
+0043c273	8b85fcfdffff	MOV EAX,dword ptr [EBP + 0xfffffdfc]
+0043c279	83783000	CMP dword ptr [EAX + 0x30],0x0
+0043c27d	741d	JZ 0x0043c29c
+0043c27f	8b85fcfdffff	MOV EAX,dword ptr [EBP + 0xfffffdfc]
+0043c285	8b4030	MOV EAX,dword ptr [EAX + 0x30]
+0043c288	e8077dfcff	CALL 0x00403f94
+0043c28d	8d9500feffff	LEA EDX,[EBP + 0xfffffe00]
+0043c293	e8b0c1fcff	CALL 0x00408448
+0043c298	85c0	TEST EAX,EAX
+0043c29a	741b	JZ 0x0043c2b7
+0043c29c	b301	MOV BL,0x1
+0043c29e	8b85fcfdffff	MOV EAX,dword ptr [EBP + 0xfffffdfc]
+0043c2a4	83c030	ADD EAX,0x30
+0043c2a7	8d9500feffff	LEA EDX,[EBP + 0xfffffe00]
+0043c2ad	b900020000	MOV ECX,0x200
+0043c2b2	e8c97afcff	CALL 0x00403d80
+0043c2b7	8bc3	MOV EAX,EBX
+0043c2b9	5b	POP EBX
+0043c2ba	8be5	MOV ESP,EBP
+0043c2bc	5d	POP EBP
+0043c2bd	c3	RET

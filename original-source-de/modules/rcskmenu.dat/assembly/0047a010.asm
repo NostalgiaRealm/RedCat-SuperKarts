@@ -1,0 +1,4 @@
+; 0047a010 TfrmIntro_btnOkClick
+0047a010	c680d402000004	MOV byte ptr [EAX + 0x2d4],0x4
+0047a017	e8ecb2fcff	CALL 0x00445308
+0047a01c	c3	RET

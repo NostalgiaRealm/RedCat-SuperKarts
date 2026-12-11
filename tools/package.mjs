@@ -21,6 +21,7 @@
 // Read only from: this project and the game files (tools/game-data.mjs: SUPERKARTS_DATA, SUPERKARTS_DISC). Nothing is
 // uploaded or published.
 //   node tools/package.mjs [--out dist] [--no-gzip]
+import { EDITIONS } from './editions.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -38,6 +39,14 @@ const fail = (message) => { console.error('package: ' + message); process.exit(1
 const mb = (n) => (n / 1048576).toFixed(1) + ' MB';
 
 const GAME_FILES = ['rcskspel.wasm', 'rcskspel.meta.json', 'rcskspel.codemap.bin', 'files.json', 'preload.json'];
+// The other editions (tools/editions.mjs; the German one): the same module, their own file lists (game/de/), menu
+// assets (assets-de/, only the files that are not the Dutch ones: assets-de/shared.json names those) and race files
+// (data-de/). An edition whose CD copy or lists are not here is left out, with a line that says so.
+const OTHER = Object.values(EDITIONS).filter((e) => e.id !== 'nl').filter((e) => {
+  const lists = ['files.json', 'preload.json'].every((f) => fs.existsSync(path.join(ROOT, 'public', e.game, f)));
+  if (!lists) console.log(`package: the ${e.name} edition is left out: public/${e.game}files.json or preload.json is missing (node tools/build-manifest.mjs --edition ${e.id}; node tools/build-preload.mjs --edition ${e.id})`);
+  return lists;
+});
 // not the movies and voices (.mp4, .wav): the browser's media elements ask for them by byte ranges, which gzip_static
 // would answer from the .gz
 const GZIP = /\.(html|js|css|json|svg|wasm|bin|ini|dat|ind|cmp|dmp|omp|pmp|pth|rmp|ttf|txt|md|ico)$/i;
@@ -61,6 +70,13 @@ const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/game/files.j
   const listed = JSON.stringify(manifest.files), now = JSON.stringify(dataFiles.map((f) => [f.name, f.size]));
   if (listed !== now) fail('public/game/files.json does not list the game files as they are now (node tools/build-manifest.mjs, then npm run preload)');
 }
+const otherFiles = new Map(OTHER.map((e) => {
+  const files = raceFiles({ edition: e.id }).files;
+  const list = JSON.parse(fs.readFileSync(path.join(ROOT, 'public', e.game, 'files.json'), 'utf8'));
+  if (JSON.stringify(list.files) !== JSON.stringify(files.map((f) => [f.name, f.size]))) fail(`public/${e.game}files.json does not list the ${e.name} game files as they are now (node tools/build-manifest.mjs --edition ${e.id}, then node tools/build-preload.mjs --edition ${e.id})`);
+  if (list.base !== e.data) fail(`public/${e.game}files.json has base "${list.base}", not ${e.data}`);
+  return [e.id, files];
+}));
 
 // --- the scripts, styles and game module: app/<revision>/ --------------------------------------------------------
 // A style sheet refers to the menu's art relative to its own place (../assets/...). Below app/<revision>/ it is two
@@ -79,6 +95,7 @@ for (const rel of walk(path.join(ROOT, 'source'))) {
   app.set('source/' + rel, data);
 }
 for (const f of GAME_FILES) app.set('game/' + f, fs.readFileSync(path.join(ROOT, 'public/game', f)));
+for (const e of OTHER) for (const f of ['files.json', 'preload.json']) app.set(e.game + f, fs.readFileSync(path.join(ROOT, 'public', e.game, f)));
 const hash = createHash('sha256');
 for (const [rel, data] of [...app].sort((a, b) => (a[0] < b[0] ? -1 : 1))) { hash.update(rel + '\0' + data.length + '\0'); hash.update(data); }
 const revision = hash.digest('hex').slice(0, 12);
@@ -93,11 +110,21 @@ put('index.html', Buffer.from(html));
 
 // --- the menu's assets (public/assets: tools/build-assets.mjs) ---------------------------------------------------
 for (const rel of walk(path.join(ROOT, 'public/assets'))) copy(path.join(ROOT, 'public/assets', rel), 'assets/' + rel);
+for (const e of OTHER) {
+  const dir = path.join(ROOT, 'public', e.assets);
+  if (!fs.existsSync(dir)) { console.log(`package: public/${e.assets} is missing: the ${e.name} edition's menu shows the Dutch assets`); continue; }
+  for (const rel of walk(dir)) copy(path.join(dir, rel), e.assets + rel);
+}
 
 // --- the original game files ---------------------------------------------------------------------------------------
 if (manifest.base !== 'data/') fail(`files.json has base "${manifest.base}"; this tool lays the files out under data/`);
 for (const f of dataFiles) copy(f.from, 'data/' + f.name);
 put('data/index.json', Buffer.from(JSON.stringify(dataFiles.map((f) => ({ name: f.name, size: f.size })))));
+for (const e of OTHER) {
+  const files = otherFiles.get(e.id);
+  for (const f of files) copy(f.from, e.data + f.name);
+  put(e.data + 'index.json', Buffer.from(JSON.stringify(files.map((f) => ({ name: f.name, size: f.size })))));
+}
 
 // --- smaller copies for the server to send -------------------------------------------------------------------------
 let gz = 0, saved = 0;
@@ -116,7 +143,8 @@ const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
 const total = written.reduce((s, f) => s + f[1], 0);
 const group = (prefix) => { const list = written.filter(([rel]) => rel.startsWith(prefix)); return { files: list.length, bytes: list.reduce((s, f) => s + f[1], 0) }; };
 const build = { name: pkg.name, version: pkg.version, revision, built: new Date().toISOString(), files: written.length + 1, bytes: total,
-  app: group('app/'), assets: group('assets/'), data: group('data/'), gzip: { files: gz, saved }, gameFilesFrom: disc ? 'cd' : 'installation' };
+  app: group('app/'), assets: group('assets/'), data: group('data/'),
+  editions: Object.fromEntries(OTHER.map((e) => [e.id, { assets: group(e.assets), data: group(e.data) }])), gzip: { files: gz, saved }, gameFilesFrom: disc ? 'cd' : 'installation' };
 fs.writeFileSync(path.join(SITE, 'build.json'), JSON.stringify(build, null, 1) + '\n');
 fs.rmSync(FINAL, { recursive: true, force: true });
 fs.renameSync(SITE, FINAL);

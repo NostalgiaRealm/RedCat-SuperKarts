@@ -1,0 +1,8 @@
+; 0043aa58 FUN_0043aa58
+0043aa58	3b5034	CMP EDX,dword ptr [EAX + 0x34]
+0043aa5b	740a	JZ 0x0043aa67
+0043aa5d	895034	MOV dword ptr [EAX + 0x34],EDX
+0043aa60	b201	MOV DL,0x1
+0043aa62	8b08	MOV ECX,dword ptr [EAX]
+0043aa64	ff5138	CALL dword ptr [ECX + 0x38]
+0043aa67	c3	RET

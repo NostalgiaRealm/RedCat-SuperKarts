@@ -1,0 +1,15 @@
+; 0043fda0 FUN_0043fda0
+0043fda0	55	PUSH EBP
+0043fda1	8bec	MOV EBP,ESP
+0043fda3	31c0	XOR EAX,EAX
+0043fda5	50	PUSH EAX
+0043fda6	ff7514	PUSH dword ptr [EBP + 0x14]
+0043fda9	ff7510	PUSH dword ptr [EBP + 0x10]
+0043fdac	ff750c	PUSH dword ptr [EBP + 0xc]
+0043fdaf	89e2	MOV EDX,ESP
+0043fdb1	8b4104	MOV EAX,dword ptr [ECX + 0x4]
+0043fdb4	ff11	CALL dword ptr [ECX]
+0043fdb6	83c40c	ADD ESP,0xc
+0043fdb9	58	POP EAX
+0043fdba	5d	POP EBP
+0043fdbb	c21000	RET 0x10

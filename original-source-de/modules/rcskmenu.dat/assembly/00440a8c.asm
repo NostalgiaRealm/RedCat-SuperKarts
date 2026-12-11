@@ -1,0 +1,6 @@
+; 00440a8c FUN_00440a8c
+00440a8c	8b4804	MOV ECX,dword ptr [EAX + 0x4]
+00440a8f	c681f801000000	MOV byte ptr [ECX + 0x1f8],0x0
+00440a96	c6401e01	MOV byte ptr [EAX + 0x1e],0x1
+00440a9a	e8d5ffffff	CALL 0x00440a74
+00440a9f	c3	RET

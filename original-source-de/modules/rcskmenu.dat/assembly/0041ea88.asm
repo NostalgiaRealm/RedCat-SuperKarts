@@ -1,0 +1,2 @@
+; 0041ea88 COMCTL32.DLL::ImageList_Remove
+0041ea88	ff2548f74700	JMP dword ptr [0x0047f748]

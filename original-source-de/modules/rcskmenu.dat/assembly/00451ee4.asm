@@ -1,0 +1,3 @@
+; 00451ee4 FUN_00451ee4
+00451ee4	8b808c000000	MOV EAX,dword ptr [EAX + 0x8c]
+00451eea	c3	RET

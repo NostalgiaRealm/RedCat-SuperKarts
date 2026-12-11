@@ -1,0 +1,2 @@
+; 0041ea98 COMCTL32.DLL::ImageList_EndDrag
+0041ea98	ff2540f74700	JMP dword ptr [0x0047f740]

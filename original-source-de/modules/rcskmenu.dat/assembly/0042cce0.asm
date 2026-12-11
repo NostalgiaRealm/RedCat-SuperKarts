@@ -1,0 +1,2 @@
+; 0042cce0 FUN_0042cce0
+0042cce0	c3	RET

@@ -14,6 +14,10 @@
 //   (source/host/free-flight.js). Its Instellingen holds the race under the settings (runner.menu, raceMenu) and
 //   their OK or Terug gives it back (resumeRace), where the JS port suspended and resumed its viewer.
 // - Settings that change are also passed to runner.applySettings().
+// recomp: the edition the chooser picked (source/edition.js): its asset paths, shellang.ini table and saves
+import {edition,asset,saveStorage} from './edition.js';
+// recomp: the port's own texts in the edition's language (source/locale.js)
+import {t} from './locale.js';
 import {readSettings,writeSettings,renderDimensions,autoPixelBudget,chooseMultisampleCount} from './menu/settings.js';
 import {GAME_VERSION} from './version.js';
 import {MoviePlayback} from './menu/movie-playback.js';
@@ -42,10 +46,10 @@ import {exportSaves,parseSaves,importSaves} from './save-transfer.js';
 import {unsupported,classicAddress} from './web/support.js';
 
 const $=id=>document.getElementById(id),screen=$('screen');
-const moviePlayback=new MoviePlayback($('movie'),$('movie-audio'),{onError:()=>message('De film kon niet worden afgespeeld.')});
-const countries=['Nederland','Duitsland','Groot-Brittanië','Frankrijk','Spanje','Italië'];
+const moviePlayback=new MoviePlayback($('movie'),$('movie-audio'),{onError:()=>message(t('movieError'))});
+const countries=t('countries');
 const countryArt=['mn_0301a','mn_0302a','mn_0304a','mn_0303a','mn_0305a','mn_0306a'];
-const characters=['RedCat','WhizzKitty','Brutus','Max'],modes=['Landenrace','Tijdrace','Sterrenrace','Duelrace'];
+const characters=['RedCat','WhizzKitty','Brutus','Max'],modes=t('modes');
 let settings=readSettings(),mode='intro',page='main',forms=null,nativeMenu=null,returnFromSettings='main',loadSerial=0,configs={},assetManifest={},menuAudio=null;
 let selection={character:0,difficulty:1,country:0,race:0};
 let raceSave=readRaceSave(),lastRace=null,playMode='quickrace',newProfileSelection=false;
@@ -62,7 +66,7 @@ const firstTimePhases={main:'PHASE_MAIN',characters:'PHASE_SELECTCHAR',
   countries:'PHASE_SELECTCOUNTRY',adventure:'PHASE_ADVENT_MAIN'};
 function consumeFirstTime(name){
   let seen=visitedForms.has(name);
-  try{seen||=!!localStorage.getItem('rcsk.firsttime.'+name);localStorage.setItem('rcsk.firsttime.'+name,'1');}catch{}
+  try{const ls=saveStorage();seen||=!!ls.getItem('rcsk.firsttime.'+name);ls.setItem('rcsk.firsttime.'+name,'1');}catch{}
   visitedForms.add(name);
   return nativeMenuFirstTime(configs,firstTimePhases[name],seen);
 }
@@ -81,23 +85,23 @@ async function commonPress(method){
     await menuAudio.character(selection.character,sample,method==='defOptionButtonButtonStateChange');
   }
 }
-try{const saved=JSON.parse(localStorage.getItem('rcsk.selection.v1'));for(const [key,max]of Object.entries({character:3,difficulty:2,country:5,race:2}))if(Number.isInteger(saved?.[key])&&saved[key]>=0&&saved[key]<=max)selection[key]=saved[key];}catch{}
-const saveSelection=()=>{try{localStorage.setItem('rcsk.selection.v1',JSON.stringify(selection));}catch{}};
+try{const saved=JSON.parse(saveStorage().getItem('rcsk.selection.v1'));for(const [key,max]of Object.entries({character:3,difficulty:2,country:5,race:2}))if(Number.isInteger(saved?.[key])&&saved[key]>=0&&saved[key]<=max)selection[key]=saved[key];}catch{}
+const saveSelection=()=>{try{saveStorage().setItem('rcsk.selection.v1',JSON.stringify(selection));}catch{}};
 function message(text){$('message').textContent=text;$('message').hidden=false;clearTimeout(message.timer);message.timer=setTimeout(()=>$('message').hidden=true,6500);}
 // recomp: the notice for a browser the race cannot run in (#unsupported in source/index.html; source/web/support.js), in
 // Dutch as the menu; the link to the old version appears only when classic/ answers.
-const UNSUPPORTED_WHY={isolation:'deze website geeft het spel niet het gedeelde geheugen dat het nodig heeft (de pagina is niet "cross-origin isolated")',
-  wasm:'deze browser kent niet alles van WebAssembly wat het spel nodig heeft',
-  canvas:'deze browser kan het beeld van het spel niet buiten de pagina tekenen (OffscreenCanvas ontbreekt)',
-  webgl2:'deze browser geeft het spel geen WebGL 2 om mee te tekenen (het ontbreekt of staat uit)'};
+const UNSUPPORTED_WHY={isolation:t('whyIsolation'),
+  wasm:t('whyWasm'),
+  canvas:t('whyCanvas'),
+  webgl2:t('whyWebgl2')};
 function showUnsupported(reason){
   const box=$('unsupported');
   const text=document.createElement('p');
-  text.textContent=`De races kunnen in deze browser niet starten: ${UNSUPPORTED_WHY[reason]||'onbekende reden'}. Probeer een recente versie van Chrome, Edge, Firefox of Safari.`;
+  text.textContent=t('unsupported',{why:UNSUPPORTED_WHY[reason]||t('whyUnknown')});
   const actions=document.createElement('p');actions.className='unsupported-actions';
-  const close=document.createElement('button');close.type='button';close.textContent='OK';close.onclick=()=>{box.hidden=true;};
+  const close=document.createElement('button');close.type='button';close.textContent=t('ok');close.onclick=()=>{box.hidden=true;};
   actions.append(close);box.replaceChildren(text,actions);box.hidden=false;
-  classicAddress().then(url=>{if(!url)return;const a=document.createElement('a');a.href=url;a.id='unsupported-classic';a.textContent='Speel de vorige versie';actions.prepend(a);});
+  classicAddress().then(url=>{if(!url)return;const a=document.createElement('a');a.href=url;a.id='unsupported-classic';a.textContent=t('playClassic');actions.prepend(a);});
 }
 // recomp: settings are stored as the JS port stores them and also go to the race runner.
 function storeSettings(){writeSettings(settings);try{runner?.applySettings({...settings});}catch(error){console.error(error);}}
@@ -105,23 +109,23 @@ const input=new InputController({onMenu:menuKey,onPause:back,deadzone:()=>settin
 // recomp: the JS port's flight panel (main.js:72-81 there), made before the runner so its touch controls bind Omhoog and
 // Omlaag (Space and C, source/input/touch.js; there input.bindTouch). Instellingen holds the race under the menu.
 const flightPanel=document.createElement('aside');flightPanel.id='flight-controls';flightPanel.hidden=true;
-const flightHelp=document.createElement('p');flightHelp.textContent='Vrij vliegen — race gepauzeerd. Rijtoetsen: bewegen en draaien · Spatie: omhoog · C: omlaag.';
-const flightActions=document.createElement('div');flightActions.append(button('Instellingen',()=>{
+const flightHelp=document.createElement('p');flightHelp.textContent=t('flightHelp');
+const flightActions=document.createElement('div');flightActions.append(button(t('settings'),()=>{
   if(!runner?.active)return;raceMenu=true;flightPanel.hidden=true;flightTouch.hidden=true;runner.menu(true);input.resyncPad();showSettings('race');
-}),button('Stop vliegen',()=>{
+}),button(t('stopFlying'),()=>{
   settings.freeFlight=false;storeSettings();
 }));flightPanel.append(flightHelp,flightActions);$('app').append(flightPanel);
 const flightTouch=document.createElement('div');flightTouch.id='flight-touch';flightTouch.hidden=true;
-for(const label of ['Omhoog','Omlaag'])flightTouch.append(button(label,()=>{}));
+for(const label of [t('up'),t('down')])flightTouch.append(button(label,()=>{}));
 $('touch-controls').insertBefore(flightTouch,$('touch-stop'));
 function button(text,handler,attrs={}){
   const b=document.createElement('button');b.textContent=text;
-  const definitions={Help:['mn_0222','defHelpButtonButtonStateChange'],Instellingen:['mn_0219','defOptionButtonButtonStateChange'],Stoppen:['mn_0220','defQuitButtonButtonStateChange'],Terug:['mn_0216','defBackButtonButtonStateChange'],OK:['mn_0217','defOkButtonButtonStateChange'],Start:['mn_0217','defOkButtonButtonStateChange']};
+  const definitions={[t('help')]:['mn_0222','defHelpButtonButtonStateChange'],[t('settings')]:['mn_0219','defOptionButtonButtonStateChange'],[t('quit')]:['mn_0220','defQuitButtonButtonStateChange'],[t('back')]:['mn_0216','defBackButtonButtonStateChange'],[t('ok')]:['mn_0217','defOkButtonButtonStateChange'],[t('start')]:['mn_0217','defOkButtonButtonStateChange']};
   const radio=text&&Object.hasOwn(attrs,'aria-pressed'),[art,press]=radio?['mn_0005',null]:definitions[text]||['mn_0004',null];
-  for(const [state,suffix]of [['up',radio?'b':'a'],['hover',radio?'d':'b'],['down','c']])b.style.setProperty('--'+state,`url("${assetURL(`assets/menu/${art}${suffix}.png`)}")`);
+  for(const [state,suffix]of [['up',radio?'b':'a'],['hover',radio?'d':'b'],['down','c']])b.style.setProperty('--'+state,`url("${assetURL(asset(`menu/${art}${suffix}.png`))}")`);
   if(text){
     const width=radio?117:119,height=radio?40:43;b.style.width=width+'px';b.style.height=height+'px';
-    const mask=radio?'mn_0005z.bmp':text==='OK'||text==='Start'?'mn_0217z.bmp':'mn_0004z.bmp';
+    const mask=radio?'mn_0005z.bmp':text===t('ok')||text===t('start')?'mn_0217z.bmp':'mn_0004z.bmp';
     applyNativeMenuRegion(b,nativeMenu?.manifest[mask]?.region,width,height);
   }
   let pending=null,busy=false;b.onpointerdown=e=>{if(e.button===0)pending=commonPress(press);};b.onpointercancel=()=>pending=null;
@@ -130,9 +134,9 @@ function button(text,handler,attrs={}){
 }
 function artButton(art,text,handler,selected=false){
   const b=button('',handler,{'aria-label':text,'aria-pressed':String(selected)});b.className='art-button';
-  const img=document.createElement('img');img.src='assets/menu/'+art+'.png';img.alt='';
+  const img=document.createElement('img');img.src=asset('menu/'+art+'.png');img.alt='';
   if(art.endsWith('a')&&nativeMenu?.manifest[art.slice(0,-1)+'b.bmp']&&nativeMenu?.manifest[art.slice(0,-1)+'c.bmp']){
-    const state=suffix=>img.src='assets/menu/'+art.slice(0,-1)+suffix+'.png';
+    const state=suffix=>img.src=asset('menu/'+art.slice(0,-1)+suffix+'.png');
     b.addEventListener('pointerenter',()=>state('b'));b.addEventListener('pointerleave',()=>state('a'));
     b.addEventListener('pointerdown',()=>state('c'));b.addEventListener('pointerup',()=>state('b'));
     b.addEventListener('pointercancel',()=>state('a'));b.addEventListener('focus',()=>state('b'));b.addEventListener('blur',()=>state('a'));
@@ -144,10 +148,10 @@ function hideRace(){$('game').hidden=true;$('fps-counter').hidden=true;$('touch-
 function base(title,art,variant=''){
   bindingCapture=null;mode='menu';input.setMode('menu');screen.hidden=false;$('intro').hidden=true;hideRace();
   const wrap=document.createElement('div');wrap.className='menu '+variant;
-  const header=document.createElement('header');header.className='menu-header';const logo=document.createElement('img');logo.className='brand';logo.src='assets/menu/mn_0003x.png';logo.alt='RedCat SuperKarts';header.append(logo,button('Help',showHelp));wrap.append(header);
-  if(art){const img=document.createElement('img');img.className='menu-title';img.src='assets/menu/'+art+'.png';img.alt=title;wrap.append(img);}else{const h=document.createElement('h1');h.textContent=title;wrap.append(h);}
+  const header=document.createElement('header');header.className='menu-header';const logo=document.createElement('img');logo.className='brand';logo.src=asset('menu/mn_0003x.png');logo.alt='RedCat SuperKarts';header.append(logo,button(t('help'),showHelp));wrap.append(header);
+  if(art){const img=document.createElement('img');img.className='menu-title';img.src=asset('menu/'+art+'.png');img.alt=title;wrap.append(img);}else{const h=document.createElement('h1');h.textContent=title;wrap.append(h);}
   const content=document.createElement('div');content.className='menu-content';wrap.append(content);
-  const footer=document.createElement('footer');footer.className='footer';footer.append(button('Terug',()=>showMain()));wrap.append(footer);
+  const footer=document.createElement('footer');footer.className='footer';footer.append(button(t('back'),()=>showMain()));wrap.append(footer);
   screen.replaceChildren(wrap);return {wrap,content,footer};
 }
 function showNative(name,options){
@@ -177,10 +181,10 @@ function showMain(){
     showNative('TFRMMAIN',{actions:{...commonActions(),btnAdventure:choose(13,showAdventure),btnQuickRace:choose(14,showCharacters),btnHighscore:choose(15,showHighscores)}});
     screen.querySelector('[data-native=btnAdventure]')?.focus();return;
   }
-  const {content,footer}=base('Hoofdmenu','mn_0105x');
+  const {content,footer}=base(t('mainMenu'),'mn_0105x');
   const cards=document.createElement('div');cards.className='cards main-cards';
-  cards.append(artButton('mn_0103a','Avontuur',choose(13,showAdventure)),artButton('mn_0102a','QuickRace',choose(14,showCharacters)),artButton('mn_0101a','Highscore',choose(15,showHighscores)));content.append(cards);
-  footer.replaceChildren(button('Instellingen',()=>showSettings('main')),button('Stoppen',showQuit));
+  cards.append(artButton('mn_0103a',t('adventure'),choose(13,showAdventure)),artButton('mn_0102a',t('quickRace'),choose(14,showCharacters)),artButton('mn_0101a',t('highscore'),choose(15,showHighscores)));content.append(cards);
+  footer.replaceChildren(button(t('settings'),()=>showSettings('main')),button(t('quit'),showQuit));
 }
 function selectedProfile(){return raceSave.profiles[raceSave.selectedSlot]||null;}
 function profileSelection(profile){
@@ -202,11 +206,11 @@ function showCharacters(){
   const portrait=(i,small=false)=>i<0||i>3?'':configs['ini/shellimg.dat'].charpics[i].split(',')[small?2:1].trim();
   showNative('TFRMSELECTCHAR',{actions:{...commonActions(),btnBack:showMain,btnOk:accept,
     btnPrevious:()=>shift(-1),btnNext:()=>shift(1),...Object.fromEntries(['rdoEasy','rdoMedium','rdoHard'].map((key,i)=>[key,()=>{selection.difficulty=i;menuAudio?.character(selection.character,i+1);showCharacters();}]))},
-    images:{imgBackGround:configs['ini/shellang.ini'].dutch_images[adventure?26:27],
+    images:{imgBackGround:configs['ini/shellang.ini'][edition().lang+'_images'][adventure?26:27],
       imgPrevious:portrait(selection.character-1,true),imgCurrent:portrait(selection.character),imgNext:portrait(selection.character+1,true)},
     // 0x473c9f enables Back only in QuickRace (shell state 2).
     disabled:[...(adventure?['btnBack']:[]),...(selection.character===0?['btnPrevious']:[]),...(selection.character===3?['btnNext']:[])],
-    text:{lblCharname:characters[selection.character],btnOk:configs['ini/shellang.ini'].dutch[adventure?14:47]},
+    text:{lblCharname:characters[selection.character],btnOk:configs['ini/shellang.ini'][edition().lang][adventure?14:47]},
     selected:[['rdoEasy','rdoMedium','rdoHard'][selection.difficulty]]});
 }
 function showCountries(){
@@ -221,7 +225,7 @@ function showCountries(){
   };
   const accept=()=>{
     if(raceSave.locks[selection.country]){
-      const lang=configs['ini/shellang.ini'].dutch;
+      const lang=configs['ini/shellang.ini'][edition().lang];
       originalNotice(`${lang[69]} ${countries[selection.country]} ${lang[70]}`,showCountries,24);
     }else showStartInfo();
   };
@@ -243,7 +247,7 @@ function showBriefing(){
   const type=NATIVE_ADVENTURE_TYPES[selection.race],difficulty=['easy','normal','hard'][selection.difficulty],brief=configs['ini/brief.dat'][type+'_'+difficulty];
   const text=brief.welcome+' '+countries[selection.country]+Array.from({length:Number(brief.numlines)||0},(_,i)=>brief[i]||'\r\n').join('');
   const times={...configs['race.ini']['best times'],...raceSave.bestTimes};
-  const language=configs['ini/shellang.ini'].dutch;
+  const language=configs['ini/shellang.ini'][edition().lang];
   showNative('TFRMADVENTBRIEF',{actions:{...commonActions(),btnBack:showMain,btnOk:()=>{
     menuAudio?.stop();
     beginNativeAdventureEvent(profile,adventureConfig);showStartInfo();
@@ -272,7 +276,7 @@ function showAdventure(slot){
   const portrait=(index,small)=>index<0?'':configs['ini/shellimg.dat'].charpics[raceSave.profiles[index].character].split(',')[small?2:1].trim();
   const shift=index=>{if(index>=0)showAdventure(index);};
   const accept=async()=>{
-    if(!profile){originalNotice(configs['ini/shellang.ini'].dutch[49],newAdventureProfile,24);return;}
+    if(!profile){originalNotice(configs['ini/shellang.ini'][edition().lang][49],newAdventureProfile,24);return;}
     const changed=raceSave.selectedSlot!==slot||profile.completed;raceSave.selectedSlot=slot;
     if(profile.completed)restartNativeAdventureProfile(profile);
     if(changed)writeRaceSave(raceSave);
@@ -281,14 +285,14 @@ function showAdventure(slot){
   showNative('TFRMADVENTUREMAIN',{actions:{...commonActions(),btnBack:showMain,btnOk:accept,
     btnNewPlayer:newAdventureProfile,btnDeletePlayer:deleteAdventureProfile,btnLeft:()=>shift(previous),btnRight:()=>shift(next)},
     images:{...adventureMatrixImages(profile),imgLeftSelected:portrait(previous,true),imgSelected:portrait(slot,false),imgRightSelected:portrait(next,true)},
-    text:{lblPlayerName:profile?.name||'',btnLeft:'Vorige speler',btnRight:'Volgende speler'},
+    text:{lblPlayerName:profile?.name||'',btnLeft:t('previousPlayer'),btnRight:t('nextPlayer')},
     disabled:[...(previous<0?['btnLeft']:[]),...(next<0?['btnRight']:[]),...(!profile?['btnOk','btnDeletePlayer']:[])]});
 }
 function newAdventureProfile(){
   const restore=menuReturn();
   const slot=nativeAdventureSaveSlot(raceSave.profiles.map(Boolean),'new');
-  if(slot<0){originalNotice(configs['ini/shellang.ini'].dutch[52],restore,21);return;}
-  showNameEntry(configs['ini/shellang.ini'].dutch[53],'',name=>{
+  if(slot<0){originalNotice(configs['ini/shellang.ini'][edition().lang][52],restore,21);return;}
+  showNameEntry(configs['ini/shellang.ini'][edition().lang][53],'',name=>{
     if(!name){restore();return;}
     const profile=createNativeAdventureProfile(name,{slot,raceType:raceSave.profiles[adventureSlot]?.raceType??0});
     raceSave.profiles[slot]=profile;raceSave.selectedSlot=slot;writeRaceSave(raceSave);
@@ -311,7 +315,7 @@ function deleteAdventureProfile(){
 function showHighscores(){
   if(page!=='highscores')highscoreCountry=0;
   page='highscores';const country=highscoreCountry,text={lblCountryName:NATIVE_ADVENTURE_COUNTRIES[country].toUpperCase()},images={};
-  const lang=configs['ini/shellang.ini'].dutch,art=configs['ini/shellimg.dat'].highscorepics;
+  const lang=configs['ini/shellang.ini'][edition().lang],art=configs['ini/shellimg.dat'].highscorepics;
   const available=Object.values(configs['game.ini'].available_characters).filter(value=>value.includes(',')).map(value=>value.split(',')[0].toLowerCase());
   for(let i=1;i<=5;i++){
     const score=raceSave.boards[country][i-1],present=score.bestLapMs!==0;
@@ -329,20 +333,20 @@ function showHighscores(){
 }
 function originalPrompt(id,done=showMain,confirm=null){
   page='prompt';promptReturn=done;
-  const lang=configs['ini/shellang.ini'].dutch;
+  const lang=configs['ini/shellang.ini'][edition().lang];
   showNative('TFRMREQUESTER',{text:{lblQuit:lang[id],btnOk:lang[confirm?42:14],btnCancel:lang[43]},
     hidden:confirm?[]:['btnCancel'],actions:{btnOk:confirm||done,btnCancel:done}});
 }
 function originalNotice(text,done,icon=21){
   page='prompt';promptReturn=done;
-  showNative('TFRMREQUESTER',{images:{imgIcon:configs['ini/shellang.ini'].dutch_images[icon]},
-    text:{lblQuit:text,btnOk:configs['ini/shellang.ini'].dutch[14]},hidden:['btnCancel'],actions:{btnOk:done}});
+  showNative('TFRMREQUESTER',{images:{imgIcon:configs['ini/shellang.ini'][edition().lang+'_images'][icon]},
+    text:{lblQuit:text,btnOk:configs['ini/shellang.ini'][edition().lang][14]},hidden:['btnCancel'],actions:{btnOk:done}});
 }
 function showNameEntry(text,initial,accept,cancel,entryPage='score-name'){
   page=entryPage;promptReturn=cancel;let name=initial,settled=false;
   const finish=fn=>{if(!settled){settled=true;fn();}};
   const submit=()=>finish(()=>accept(name));
-  const lang=configs['ini/shellang.ini'].dutch;
+  const lang=configs['ini/shellang.ini'][edition().lang];
   showNative('TFRMEDITBOX',{values:{edtName:name},text:{lblNameText:text,btnOk:lang[14],btnCancel:lang[64]},
     disabled:name?[]:['btnOk'],actions:{btnOk:submit,btnCancel:()=>finish(cancel),edtName:value=>{
       name=value;screen.querySelector('[data-native=btnOk]').disabled=!name;
@@ -371,9 +375,9 @@ function showCountryInfo(){
     }
     showNative('TFRMLANDINFO',{images,text,actions});return;
   }
-  const {content,footer}=base('Landinfo','mn_2200x');
+  const {content,footer}=base(t('countryInfo'),'mn_2200x');
   const cards=document.createElement('div');cards.className='cards';
-  for(const value of Object.values(entries)){const [image,label]=value.split(',');const card=document.createElement('figure');card.style.margin='10px';const img=document.createElement('img');img.src='assets/menu/'+image.trim().replace('(IMAGEBASE)','').replace('.bmp','.png');img.width=121;img.height=137;img.alt=label?.trim()||'';const caption=document.createElement('figcaption');caption.textContent=label?.trim();card.append(img,caption);cards.append(card);}content.append(cards);footer.replaceChildren(button('Terug',closeCountryInfo));
+  for(const value of Object.values(entries)){const [image,label]=value.split(',');const card=document.createElement('figure');card.style.margin='10px';const img=document.createElement('img');img.src=asset('menu/'+image.trim().replace('(IMAGEBASE)','').replace('.bmp','.png'));img.width=121;img.height=137;img.alt=label?.trim()||'';const caption=document.createElement('figcaption');caption.textContent=label?.trim();card.append(img,caption);cards.append(card);}content.append(cards);footer.replaceChildren(button(t('back'),closeCountryInfo));
 }
 // recomp: no track viewer or race HUD to capture; the race is never under a menu.
 function captureMenu(){
@@ -406,15 +410,15 @@ async function showHelp(topicId){
   // alive so closing Help does not reconstruct a form or change race results.
   const session=captureMenu();
   helpSession=session;helpReturn=closeHelp;
-  page='help';base('Help',null);
+  page='help';base(t('help'),null);
   try{
-    helpData||=await fetch('assets/help/topics.json').then(r=>{if(!r.ok)throw Error('Original help: '+r.status);return r.json();});
+    helpData||=await fetch(asset('help/topics.json')).then(r=>{if(!r.ok)throw Error('Original help: '+r.status);return r.json();});
     if(helpSession!==session||page!=='help')return;
     const context=typeof topicId==='string'?topicId:nativeHelpContext(previous,{playMode})??1;
     helpViewer=new HelpViewer(helpData,context,{screen,button,onClose:closeHelp});
   }catch(error){
     console.error(error);
-    if(helpSession===session){closeHelp();message('Help kon niet worden geladen.');}
+    if(helpSession===session){closeHelp();message(t('helpError'));}
   }
 }
 function showQuit(){
@@ -454,12 +458,12 @@ function showSettings(from=returnFromSettings){
       sldMusicVolume:v=>{draft.music=v/100;menuAudio?.generic(17);},sldEffectVolume:v=>{draft.effects=v/100;menuAudio?.generic(18);},
       rdoLowQual:quality('640x480',15),rdoHighQual:quality('800x600',16),
       rdoKeyboard:control(0,9),rdoJoystick:control(2,10),rdoGamepad:control(1,11),chkStartInfo:()=>{draft.startInfo=!draft.startInfo;showSettings(from);}},
-      text:{sldMusicVolume:'Muziekvolume',sldEffectVolume:'Effectvolume'},values:{sldMusicVolume:settingsAudioPercent(draft.music),sldEffectVolume:settingsAudioPercent(draft.effects)},
+      text:{sldMusicVolume:t('musicVolume'),sldEffectVolume:t('effectVolume')},values:{sldMusicVolume:settingsAudioPercent(draft.music),sldEffectVolume:settingsAudioPercent(draft.effects)},
       selected:[['rdoKeyboard','rdoGamepad','rdoJoystick'][draft.controlType],'chk3dCard',...({'640x480':['rdoLowQual'],'800x600':['rdoHighQual']}[draft.resolution]||[]),...(draft.startInfo?['chkStartInfo']:[])],disabled:['chk3dCard',...(draft.controlType===0?[]:['btnControlsAdvanced'])],hidden:resolutionArt?[]:['imgResPic'],
       properties:{chkStartInfo:{Top:376},lblStartInfo:{Top:392}},
       images:{imgControlPic:`(IMAGEBASE)${['mn_0601a','mn_0603a','mn_0602a'][draft.controlType]}.bmp`,imgResPic:resolutionArt?`(IMAGEBASE)${resolutionArt}.bmp`:''}});
-    const card=screen.querySelector('[data-native="chk3dCard"]');if(card)card.title='De browser beheert de grafische kaart.';
-    const more=button('Meer instellingen',()=>showBrowserSettings(from));
+    const card=screen.querySelector('[data-native="chk3dCard"]');if(card)card.title=t('cardByBrowser');
+    const more=button(t('moreSettings'),()=>showBrowserSettings(from));
     more.dataset.native='btnMoreSettings';more.className='more-settings-button';
     const stage=screen.querySelector('.native-stage'),checkRow=stage.querySelector('[data-portrait=check-row]');
     // Original button art, below both volume sliders in either layout.
@@ -498,7 +502,7 @@ async function startSelectedRace(){
   lastRunnerConfig={...config,onProgress:undefined,onRunning:undefined,onEffects:undefined};
   let outcome;
   try{
-    if(!runner)throw Error(notRunnable?UNSUPPORTED_WHY[notRunnable.reason]:'de race kon niet worden gestart');
+    if(!runner)throw Error(notRunnable?UNSUPPORTED_WHY[notRunnable.reason]:t('raceNotStarted'));
     outcome=await runner.start(config);
   }catch(error){outcome={patch:null,effectsPercent:null,exitCode:null,error};}
   racing=false;raceMenu=false;hideRace();input.resyncPad();
@@ -506,7 +510,7 @@ async function startSelectedRace(){
   // (outcome.effectsPercent is not adopted: onEffects took the race's level at its start, as the JS port does)
   if(outcome?.error||!outcome?.patch?.PLAYER){
     const error=outcome?.error;console.error(error);
-    message((running?'De race is gestopt door een fout: ':'De race kon niet worden geladen: ')+(error?.message||error||'geen resultaat'));
+    message((running?t('raceStopped'):t('raceNotLoaded'))+(error?.message||error||t('noResult')));
     playMode=raceContext.kind;raceContext.kind==='adventure'?showBriefing():showCountries();return;
   }
   finishRace(outcome.patch,raceSelection,raceContext);
@@ -525,12 +529,12 @@ function finishRace(patch,raceSelection,raceContext={kind:playMode,slot:raceSave
 function showDebrief(){
   if(!lastRace){showMain();return;}
   page='debrief';
-  const {patch,selection:chosen}=lastRace,lang=configs['ini/shellang.ini'].dutch;
+  const {patch,selection:chosen}=lastRace,lang=configs['ini/shellang.ini'][edition().lang];
   if(!lastRace.spoken){
     lastRace.spoken=true;
     menuAudio?.character(chosen.character,nativeDebriefRankVoice(Number(patch.PLAYER.position),lastRace.random));
   }
-  const pictures=configs['ini/shellimg.dat'],languageImages=configs['ini/shellang.ini'].dutch_images;
+  const pictures=configs['ini/shellimg.dat'],languageImages=configs['ini/shellang.ini'][edition().lang+'_images'];
   const available=configs['game.ini'].available_characters,images={
     imgBackGround:languageImages[lastRace.kind==='adventure'?26:27],imgReward:pictures.rewardpics[patch.PLAYER.position],
   };
@@ -564,7 +568,7 @@ function processHighscore(done){
   const index=nativeHighscoreIndex(raceSave.boards[chosen.country],patch.PLAYER.FASTEST_LAP);
   if(index<0){done();return;}
   const profile=lastRace.kind==='adventure'?raceSave.profiles[lastRace.slot]:null;
-  const lang=configs['ini/shellang.ini'].dutch;
+  const lang=configs['ini/shellang.ini'][edition().lang];
   menuAudio?.character(chosen.character,36);
   showNameEntry(`${lang[55]} ${index+1}${lang[78]}`,profile?.name??raceSave.quickRaceName,name=>{
     if(name){
@@ -581,7 +585,7 @@ function processHighscore(done){
 async function processAdventureResult(backToMain){
   if(lastRace.processing)return;lastRace.processing=true;
   const {patch,selection:chosen}=lastRace,profile=raceSave.profiles[lastRace.slot];
-  const lang=configs['ini/shellang.ini'].dutch;
+  const lang=configs['ini/shellang.ini'][edition().lang];
   const result={rank:Number(patch.PLAYER.position),finished:Boolean(patch.PLAYER.finished),stars:Number(patch.PLAYER.EUROSTARS)};
   const qualification=nativeAdventureQualification(profile,result);
   if(qualification.qualified&&profile.raceType===3)await playAdventureReward('star',profile.country);
@@ -623,7 +627,7 @@ function playAdventureReward(kind,index){
       showNative(reward.form,{images:{imgBackGround:reward.source}});mode='reward';
       setTimeout(()=>rewardDone?.(),reward.durationMs);
     }else{
-      moviePlayback.start('assets/media/'+reward.source.replace(/\.[^.]+$/,'.mp4').toLowerCase(),NATIVE_MOVIE_GAIN);
+      moviePlayback.start(asset('media/'+reward.source.replace(/\.[^.]+$/,'.mp4').toLowerCase()),NATIVE_MOVIE_GAIN);
     }
   });
 }
@@ -644,7 +648,7 @@ function showControlSettings(startInfo=false){
   controlDialog??={startInfo,showInfo:settings.startInfo,draft:new NativeControlDraft(settings.bindings)};
   const dialog=controlDialog,draft=dialog.draft;
   page=startInfo?'start-info':'controls';
-  const language=configs['ini/shellang.ini'].dutch;
+  const language=configs['ini/shellang.ini'][edition().lang];
   const text={btnOk:language[14],btnCancel:language[15],lblShowStartInfo:language[62]},images={};
   const actions={btnOk:()=>finishControls(true),btnCancel:()=>finishControls(false),
     btnDefault:()=>{draft.defaults();showControlSettings();},btnHelp:showHelp,
@@ -672,7 +676,7 @@ window.addEventListener('keyup',event=>{
   const result=controlDialog.draft.release(event.keyCode);
   for(const sample of result.samples)menuAudio?.generic(sample);
   if(result.decision==='duplicate'){
-    originalNotice(configs['ini/shellang.ini'].dutch[54],showControlSettings,21);return;
+    originalNotice(configs['ini/shellang.ini'][edition().lang][54],showControlSettings,21);return;
   }
   if(result.decision==='inactive'||result.decision==='reject')return;
   bindingCapture=null;showControlSettings();
@@ -693,41 +697,41 @@ function showBrowserSettings(from='main'){
   returnFromSettings=from;page='settings';advancedSettingsActive='browser';
   moreSettingsDraft??={...settings,...optionsDraft};
   const draft=moreSettingsDraft;
-  const {content,footer}=base('Meer instellingen',null,'more-settings');
+  const {content,footer}=base(t('moreSettings'),null,'more-settings');
   const form=document.createElement('div');form.className='settings-form';
-  form.innerHTML=`<h2>Beeld</h2><label>Resolutie<select id="resolution"><option value="auto">Automatisch</option><option value="native">Volle schermresolutie</option>${['640x480','800x600','1024x768','1280x720','1920x1080','2560x1440','3840x2160'].map(x=>`<option value="${x}">${x.replace('x',' × ')}</option>`).join('')}</select></label>
-  <label>Renderschaal <output id="scale-value"></output><input id="scale" aria-label="Renderschaal" type="range" min="25" max="200" step="5"><small id="effective-resolution"></small></label>
-  <p class="settings-detail">Automatisch beperkt het beeld op telefoons en tablets tot ongeveer 1 megapixel: vloeiender en zuiniger, iets minder scherp. Kies Volle schermresolutie voor elke schermpixel.</p>
-  <label class="settings-toggle"><input id="show-fps" type="checkbox">FPS weergeven</label>
-  <p class="settings-detail">Toon het aantal beelden per seconde tijdens het spelen.</p>
-  <label class="settings-toggle"><input id="msaa-enabled" type="checkbox">Randen gladmaken (MSAA)</label>
-  <label>MSAA-kwaliteit<select id="msaa-samples"><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></label>
+  form.innerHTML=`<h2>${t('display')}</h2><label>${t('resolution')}<select id="resolution"><option value="auto">${t('automatic')}</option><option value="native">${t('nativeResolution')}</option>${['640x480','800x600','1024x768','1280x720','1920x1080','2560x1440','3840x2160'].map(x=>`<option value="${x}">${x.replace('x',' × ')}</option>`).join('')}</select></label>
+  <label>${t('renderScale')} <output id="scale-value"></output><input id="scale" aria-label="${t('renderScale')}" type="range" min="25" max="200" step="5"><small id="effective-resolution"></small></label>
+  <p class="settings-detail">${t('renderScaleDetail')}</p>
+  <label class="settings-toggle"><input id="show-fps" type="checkbox">${t('showFps')}</label>
+  <p class="settings-detail">${t('showFpsDetail')}</p>
+  <label class="settings-toggle"><input id="msaa-enabled" type="checkbox">${t('msaa')}</label>
+  <label>${t('msaaQuality')}<select id="msaa-samples"><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></label>
   <p id="msaa-status" class="settings-detail" role="status"></p>
-  <label class="settings-toggle"><input id="surface-shadows" type="checkbox">Schaduwen op het wegdek</label>
-  <p class="settings-detail">Kartschaduwen liggen op het wegdek onder de kart. Uit: de oorspronkelijke schaduw, die op sommige plekken onder de weg verdwijnt.</p>
-  <label class="settings-toggle"><input id="smooth-engine-lights" type="checkbox">Motorlicht volgt de kart</label>
-  <p class="settings-detail">Het licht achter elke kart beweegt tussen spelstappen vloeiend mee en blijft achter de motor. Uit: het licht blijft op de laatste spelstap staan en verdwijnt bij hoge snelheid soms in de motor.</p>
-  <h2>Cheats</h2>
-  <div class="settings-toggle-action"><span>Vrij vliegen (no-clip)</span><div id="flight-toggle-host"></div></div>
-  <p class="settings-detail">Vlieg na de start vrij door het circuit. De race pauzeert tijdens het vliegen. Uitschakelen brengt je terug naar de baan.</p>
+  <label class="settings-toggle"><input id="surface-shadows" type="checkbox">${t('surfaceShadows')}</label>
+  <p class="settings-detail">${t('surfaceShadowsDetail')}</p>
+  <label class="settings-toggle"><input id="smooth-engine-lights" type="checkbox">${t('engineLights')}</label>
+  <p class="settings-detail">${t('engineLightsDetail')}</p>
+  <h2>${t('cheats')}</h2>
+  <div class="settings-toggle-action"><span>${t('freeFlight')}</span><div id="flight-toggle-host"></div></div>
+  <p class="settings-detail">${t('freeFlightDetail')}</p>
   <div id="unlock-controls"></div><p id="unlock-status" class="settings-detail" role="status"></p>
-  <h2>Bediening</h2>
-  <label>Controller deadzone<input id="deadzone" type="range" min="0" max="50"></label>
-  <label>Aanraakbediening<select id="touch"><option value="auto">Automatisch</option><option value="on">Aan</option><option value="off">Uit</option></select></label>
-  <div id="save-section"><h2>Opslag</h2><div id="save-controls"></div><p id="save-status" class="settings-detail" role="status"></p></div>
-  <p id="game-version" class="settings-detail settings-version">Versie ${GAME_VERSION}</p>`;
+  <h2>${t('controls')}</h2>
+  <label>${t('deadzone')}<input id="deadzone" type="range" min="0" max="50"></label>
+  <label>${t('touch')}<select id="touch"><option value="auto">${t('automatic')}</option><option value="on">${t('on')}</option><option value="off">${t('off')}</option></select></label>
+  <div id="save-section"><h2>${t('saves')}</h2><div id="save-controls"></div><p id="save-status" class="settings-detail" role="status"></p></div>
+  <p id="game-version" class="settings-detail settings-version">${t('version',{version:GAME_VERSION})}</p>`;
   content.append(form);
   $('resolution').value=draft.resolution;$('scale').value=draft.renderScale;$('deadzone').value=draft.deadzone*100;$('touch').value=draft.touch;
   $('msaa-enabled').checked=draft.msaaEnabled;$('msaa-samples').value=draft.msaaSamples;$('show-fps').checked=draft.showFps;$('surface-shadows').checked=draft.surfaceShadows;$('smooth-engine-lights').checked=draft.smoothEngineLights;
-  const flightToggle=button(draft.freeFlight?'Aan':'Uit',()=>{
+  const flightToggle=button(draft.freeFlight?t('on'):t('off'),()=>{
     flightToggle.setAttribute('aria-pressed',String(flightToggle.getAttribute('aria-pressed')!=='true'));update();
-  },{'aria-label':'Vrij vliegen (no-clip)','aria-pressed':String(Boolean(draft.freeFlight))});
+  },{'aria-label':t('freeFlight'),'aria-pressed':String(Boolean(draft.freeFlight))});
   flightToggle.id='free-flight';$('flight-toggle-host').append(flightToggle);
-  const unlock=button('Alles ontgrendelen',()=>{
+  const unlock=button(t('unlockAll'),()=>{
     const saved=readRaceSave();
     if(unlockAllCountries(saved)){
-      raceSave=saved;$('unlock-status').textContent='Alle landen en circuits zijn ontgrendeld en opgeslagen. Je voortgang en scores zijn behouden.';
-    }else $('unlock-status').textContent='Ontgrendelen kon niet worden opgeslagen. Probeer het opnieuw.';
+      raceSave=saved;$('unlock-status').textContent=t('unlocked');
+    }else $('unlock-status').textContent=t('unlockFailed');
   });
   unlock.id='unlock-all';unlock.classList.add('settings-wide-button');$('unlock-controls').append(unlock);
   // recomp: saves between sites (source/save-transfer.js). On one site the recomp shares the JS port's saves; on
@@ -740,44 +744,44 @@ function showBrowserSettings(from='main'){
       const file=picker.files?.[0];picker.value='';if(!file)return;
       try{
         const {keys,summary}=parseSaves(await file.text());
-        const what=[summary.profiles.length?`avonturen: ${summary.profiles.join(', ')}`:'geen avonturen',`${summary.scores} highscores`,summary.settings?'instellingen':'geen instellingen'].join(', ');
-        if(!confirm(`Opslag importeren (${what})? De huidige opslag in deze browser wordt vervangen.`))return;
+        const what=[summary.profiles.length?t('importProfiles',{names:summary.profiles.join(', ')}):t('importNoProfiles'),t('importScores',{count:summary.scores}),summary.settings?t('importSettings'):t('importNoSettings')].join(', ');
+        if(!confirm(t('importConfirm',{what})))return;
         importSaves(keys);location.reload();
-      }catch(error){$('save-status').textContent=error.message||'Importeren is mislukt.';}
+      }catch(error){$('save-status').textContent=error.message||t('importFailed');}
     };
-    const exportButton=button('Opslag exporteren',()=>{try{exportSaves();$('save-status').textContent='De opslag is als bestand opgeslagen (redcat-superkarts-opslag.json).';}catch{$('save-status').textContent='Exporteren is mislukt.';}});
-    const importButton=button('Opslag importeren',()=>picker.click());
+    const exportButton=button(t('exportSaves'),()=>{try{exportSaves();$('save-status').textContent=t('exported');}catch{$('save-status').textContent=t('exportFailed');}});
+    const importButton=button(t('importSaves'),()=>picker.click());
     exportButton.id='save-export';importButton.id='save-import';
     for(const b of [exportButton,importButton])b.classList.add('settings-wide-button');
     $('save-controls').append(exportButton,importButton,picker);
-    $('save-status').textContent='Neem avonturen, highscores en instellingen mee naar een andere website of browser. Importeren vervangt de opslag hier.';
+    $('save-status').textContent=t('savesInfo');
   }
-  $('unlock-status').textContent=raceSave.locks?.every(locked=>!locked)?'Alle landen en circuits zijn al ontgrendeld.':'Ontgrendelt direct alle landen en circuits. Voortgang en scores blijven behouden.';
+  $('unlock-status').textContent=raceSave.locks?.every(locked=>!locked)?t('allUnlocked'):t('unlockInfo');
   const update=()=>{
     Object.assign(draft,{resolution:$('resolution').value,renderScale:Number($('scale').value),deadzone:Number($('deadzone').value)/100,touch:$('touch').value,
       msaaEnabled:$('msaa-enabled').checked,msaaSamples:Number($('msaa-samples').value),showFps:$('show-fps').checked,surfaceShadows:$('surface-shadows').checked,smoothEngineLights:$('smooth-engine-lights').checked,
       freeFlight:flightToggle.getAttribute('aria-pressed')==='true'});
-    flightToggle.textContent=draft.freeFlight?'Aan':'Uit';
+    flightToggle.textContent=draft.freeFlight?t('on'):t('off');
     const size=renderDimensions({width:innerWidth,height:innerHeight,dpr:devicePixelRatio,...draft,autoPixels:autoPixelBudget()});
-    $('scale-value').textContent=draft.renderScale+'%';$('effective-resolution').textContent=`Basis ${size.baseWidth} × ${size.baseHeight} → 3D ${size.width} × ${size.height} pixels`;
+    $('scale-value').textContent=draft.renderScale+'%';$('effective-resolution').textContent=t('effectiveResolution',size);
     $('msaa-samples').disabled=!draft.msaaEnabled;
     // recomp: the runner may report the sample counts its renderer supports (msaaStatus.supportedSamples, as the
     // JS port's viewer did); without it the general note shows.
     const supported=runner?.msaaStatus?.supportedSamples;
     const actual=Array.isArray(supported)?chooseMultisampleCount(draft.msaaSamples,supported):null;
-    $('msaa-status').textContent=!draft.msaaEnabled?'MSAA staat uit.':
+    $('msaa-status').textContent=!draft.msaaEnabled?t('msaaOff'):
       actual!==null&&actual!==draft.msaaSamples?
-        (actual?`${draft.msaaSamples}× is niet beschikbaar op je grafische kaart; ${actual}× wordt gebruikt.`:'Je grafische kaart ondersteunt geen MSAA. Randen gladmaken blijft uit.'):
-        'De beschikbare kwaliteit hangt af van je grafische kaart.';
+        (actual?t('msaaFallback',{wanted:draft.msaaSamples,actual}):t('msaaNone')):
+        t('msaaDepends');
   };
   for(const el of form.querySelectorAll('input,select'))el.oninput=update;update();
-  const accept=button('OK',()=>finishMoreSettings(true));accept.classList.add('more-settings-accept');
+  const accept=button(t('ok'),()=>finishMoreSettings(true));accept.classList.add('more-settings-accept');
   // Load the original art eagerly: a CSS-only background below the scroll
   // viewport can otherwise appear after the caption on its first reveal.
-  const acceptArt=document.createElement('img');acceptArt.alt='';acceptArt.src='assets/menu/mn_0217a.png';accept.prepend(acceptArt);
+  const acceptArt=document.createElement('img');acceptArt.alt='';acceptArt.src=asset('menu/mn_0217a.png');accept.prepend(acceptArt);
   for(const [event,state]of [['pointerenter','b'],['focus','b'],['pointerleave','a'],['blur','a'],['pointerdown','c'],['pointerup','b'],['pointercancel','a']])
-    accept.addEventListener(event,()=>acceptArt.src=`assets/menu/mn_0217${state}.png`);
-  footer.replaceChildren(button('Terug',()=>finishMoreSettings(false)),button('Volledig scherm',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{message('Volledig scherm is niet beschikbaar in deze browser.');}}),accept);
+    accept.addEventListener(event,()=>acceptArt.src=asset(`menu/mn_0217${state}.png`));
+  footer.replaceChildren(button(t('back'),()=>finishMoreSettings(false)),button(t('fullscreen'),async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{message(t('noFullscreen'));}}),accept);
 }
 function finishMoreSettings(commit){
   if(commit&&moreSettingsDraft){
@@ -832,7 +836,7 @@ function menuKey(key,source){
 function playIntro(){
   menuAudio?.stop();
   page='intro';mode='intro';input.setMode('menu');screen.hidden=true;hideRace();$('intro').hidden=false;
-  moviePlayback.start('assets/media/intro.mp4',NATIVE_MOVIE_GAIN);
+  moviePlayback.start(asset('media/intro.mp4'),NATIVE_MOVIE_GAIN);
 }
 function finishIntro(){moviePlayback.stop();showMain();}
 $('skip-movie').onclick=e=>{e.stopPropagation();finishIntro();};
@@ -861,9 +865,12 @@ function frame(time){
 requestAnimationFrame(frame);
 // Read-only diagnostics are used by automated checks; no simulated race completion.
 window.rcsk={get state(){return {mode,page,selection:{...selection},settings:{...settings},racing,lastRunnerConfig,menuAudio:menuAudio?.last};},get runner(){return runner;}};
-try{const [r,m,c,a]=await Promise.all([fetch('assets/ui/forms.json'),fetch('assets/menu/manifest.json'),fetch('assets/config.json'),fetch('assets/manifest.json')]);if(r.ok&&m.ok){forms=await r.json();nativeMenu=new NativeMenu(forms,await m.json(),commonPress);}if(c.ok)configs=await c.json();if(a.ok)assetManifest=await a.json();}catch(error){console.error(error);}
+try{const [r,m,c,a]=await Promise.all([fetch(asset('ui/forms.json')),fetch(asset('menu/manifest.json')),fetch(asset('config.json')),fetch(asset('manifest.json'))]);if(r.ok&&m.ok){forms=await r.json();nativeMenu=new NativeMenu(forms,await m.json(),commonPress);}if(c.ok)configs=await c.json();
+  // recomp: the German menu program reads its briefings and picture table from DU brief.dat and DU shellimg.dat
+  // (their names are in its strings; original-source-de/menu-differences.md); the plain shellimg.dat on its disc is unused
+  if(edition().id==='de'){for(const k of ['brief.dat','shellimg.dat'])if(configs['ini/du '+k])configs['ini/'+k]=configs['ini/du '+k];}if(a.ok)assetManifest=await a.json();}catch(error){console.error(error);}
 menuAudio=new MenuAudio(configs,()=>settings.effects,assetManifest);
-if(nativeMenu)nativeMenu.language=configs['ini/shellang.ini']?.dutch||{};
+if(nativeMenu)nativeMenu.language=configs['ini/shellang.ini']?.[edition().lang]||{};
 adventureConfig=nativeAdventureConfiguration(configs);raceSave.locks??=[...adventureConfig.locks];
 // recomp: one runner for the page; it owns the canvas, the touch controls and the FPS counter while a race runs.
 // recomp: ?cheats lets the original's debug and cheat keys answer in races (Ctrl+F+I finishes one: tools/check-menu-race.mjs);
@@ -873,7 +880,9 @@ adventureConfig=nativeAdventureConfiguration(configs);raceSave.locks??=[...adven
 // when the server has it) offered; the menu, its saves and highscores still work there, a race does not start.
 const notRunnable=unsupported();
 if(notRunnable){console.warn(`[${notRunnable.reason}] ${notRunnable.detail}`);showUnsupported(notRunnable.reason);}
-else try{runner=new RaceRunner({canvas:$('game'),touchRoot:$('touch-controls'),fpsElement:$('fps-counter'),settings:{...settings},cheats:new URLSearchParams(location.search).has('cheats')});}catch(error){console.error(error);message('De race kan in deze browser niet starten: '+error.message);}
+else try{runner=new RaceRunner({canvas:$('game'),touchRoot:$('touch-controls'),fpsElement:$('fps-counter'),settings:{...settings},
+  // recomp: the edition's race files and their lists (source/edition.js); the race module is the same for both
+  urls:{data:new URL(edition().data,document.baseURI).href,index:edition().index,preload:edition().preload},cheats:new URLSearchParams(location.search).has('cheats')});}catch(error){console.error(error);message(t('raceCannotStart')+error.message);}
 const params=new URLSearchParams(location.search);
 // recomp: ?drive=N starts a QuickRace in country N with the saved character, difficulty and race type (the JS port's
 // ?drive=N); ?track=N (the JS port's track viewer) does not exist here.

@@ -24,6 +24,7 @@ import { join } from 'node:path';
 import { cpus } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { ROOT, raceFiles, RANGED, PAGE } from './game-data.mjs';
+import { editionArg } from './editions.mjs';
 
 const COUNTRIES = 6, RACE_TYPES = 4, CHARACTERS = 4;
 
@@ -110,7 +111,10 @@ const opt = (n, d) => { const k = args.indexOf('--' + n); return k >= 0 ? args[k
 const has = (n) => args.includes('--' + n);
 const PARALLEL = Number(opt('parallel', Math.max(1, Math.min(8, cpus().length >> 1))));
 const TICKS = Number(opt('ticks', 400));
-const { files } = raceFiles();
+// --edition de: the German edition's files (its own rcs.img: other offsets, so other pages), its own lists
+const ed = editionArg(['', ...args]);
+const suffix = ed.id === 'nl' ? '' : '-' + ed.id;
+const { files } = raceFiles({ edition: ed.id });
 const size = new Map(files.map((f) => [f.name.toLowerCase(), f.size]));
 const nameOf = new Map(files.map((f) => [f.name.toLowerCase(), f.name]));
 const key = (c) => `${c.country}.${c.raceType}.${c.character}`;
@@ -193,7 +197,8 @@ const put = (path, set) => {
 put(['common'], common);
 for (const [dim] of dims) for (const [v, set] of Object.entries(groups[dim])) if (set.size) put([dim, v], set);
 for (const [k, set] of Object.entries(groups.race)) if (set.size) put(['race', k], set);
-writeFileSync(join(ROOT, 'public/game/preload.json'), JSON.stringify(out));
+mkdirSync(join(ROOT, 'public', ed.game), { recursive: true });
+writeFileSync(join(ROOT, 'public', ed.game, 'preload.json'), JSON.stringify(out));
 
 // --- what it means per race ----------------------------------------------------------------------------------------
 const bytesOf = (set) => { let b = 0; for (const x of set) b += x.startsWith('f:') ? size.get(x.slice(2)) : PAGE; return b; };
@@ -223,6 +228,6 @@ if (has('check-difficulty')) {
   for (const d of summary.difficulty) console.log(`difficulty ${d.difficulty}, country ${d.country}: ${d.error ? 'FAILED' : `${d.beyondLists} pieces/files (${d.beyondKb} KB) beyond the lists of its Normaal race`}`);
 }
 mkdirSync(join(ROOT, 'evidence', 'loading'), { recursive: true });
-writeFileSync(join(ROOT, 'evidence', 'loading', 'preload-summary.json'), JSON.stringify(summary, null, 1) + '\n');
+writeFileSync(join(ROOT, 'evidence', 'loading', `preload-summary${suffix}.json`), JSON.stringify(summary, null, 1) + '\n');
 console.log(`${retried.length ? `retried with the cheat sooner: ${retried.map((x) => x.race).join(' ')}\n` : ''}common: ${summary.common.files} files and ${summary.common.archivePages} archive pages, ${summary.common.mb} MB; a race: ${summary.perRace.minMb}-${summary.perRace.maxMb} MB (mean ${summary.perRace.meanMb}); a second race on another track adds ${summary.secondRaceOtherTrack.minMb}-${summary.secondRaceOtherTrack.maxMb} MB`);
-console.log(`public/game/preload.json: ${(summary.json.bytes / 1024).toFixed(0)} KB, ${summary.seconds} s; evidence/loading/preload-summary.json`);
+console.log(`public/${ed.game}preload.json: ${(summary.json.bytes / 1024).toFixed(0)} KB, ${summary.seconds} s; evidence/loading/preload-summary${suffix}.json`);

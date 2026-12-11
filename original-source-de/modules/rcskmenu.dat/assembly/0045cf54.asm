@@ -1,0 +1,3 @@
+; 0045cf54 FUN_0045cf54
+0045cf54	885010	MOV byte ptr [EAX + 0x10],DL
+0045cf57	c3	RET

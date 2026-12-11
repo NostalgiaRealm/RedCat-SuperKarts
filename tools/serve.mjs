@@ -9,6 +9,7 @@ import { createServer } from 'node:http';
 import { createReadStream, statSync, existsSync, readdirSync } from 'node:fs';
 import { extname, join, normalize, sep, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { raceFiles } from './game-data.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const opt = (name, def) => { const k = process.argv.indexOf('--' + name); return k < 0 ? def : process.argv[k + 1]; };
@@ -25,7 +26,12 @@ const TYPES = {
 // JS reconstruction's that the menu uses (tools/build-assets.mjs). Its public/assets (read-only; SUPERKARTS_ASSETS
 // overrides) stays behind them as a fallback for a file not copied yet; tools/package.mjs takes only this project's.
 const JS_ASSETS = process.env.SUPERKARTS_ASSETS || join(ROOT, '..', 'RedCat Superkarts', 'public', 'assets');
-const ROUTES = [['/dev/', join(ROOT, 'source', 'dev')], ['/game/', join(ROOT, 'public', 'game')], ['/assets/', join(ROOT, 'public', 'assets')], ['/assets/', JS_ASSETS], ['/data/', DATA], ['/source/', join(ROOT, 'source')], ['/evidence/', join(ROOT, 'evidence')]];
+// The German edition (tools/editions.mjs): its menu assets in public/assets-de, a path it does not have being the Dutch
+// one (public/assets-de/shared.json lists them; the package copies them), and its race files from the German CD copy
+// under the names of files.json (/data-de/; the CD spells them otherwise and splits them over data/ and data/game/).
+let GERMAN = null;
+try { GERMAN = new Map(raceFiles({ edition: 'de' }).files.map((f) => [f.name.toLowerCase(), f])); } catch (e) { console.log('no German edition: ' + e.message); }
+const ROUTES = [['/assets-de/', join(ROOT, 'public', 'assets-de')], ['/assets-de/', join(ROOT, 'public', 'assets')], ['/dev/', join(ROOT, 'source', 'dev')], ['/game/', join(ROOT, 'public', 'game')], ['/assets/', join(ROOT, 'public', 'assets')], ['/assets/', JS_ASSETS], ['/data/', DATA], ['/source/', join(ROOT, 'source')], ['/evidence/', join(ROOT, 'evidence')]];
 
 function resolve(pathname) {
   if (pathname === '/' || pathname === '/index.html') return join(ROOT, 'source', 'index.html');
@@ -52,7 +58,12 @@ createServer((req, res) => {
     res.end(JSON.stringify(files));
     return;
   }
-  const file = resolve(path);
+  if (path === '/data-de/index.json' && GERMAN) {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
+    res.end(JSON.stringify([...GERMAN.values()].map((f) => ({ name: f.name, size: f.size }))));
+    return;
+  }
+  const file = path.startsWith('/data-de/') ? GERMAN?.get(path.slice(9).toLowerCase())?.from : resolve(path);
   if (!file || !existsSync(file) || statSync(file).isDirectory()) { res.writeHead(404); res.end('not found'); return; }
   const size = statSync(file).size;
   const type = TYPES[extname(file).toLowerCase()] || 'application/octet-stream';

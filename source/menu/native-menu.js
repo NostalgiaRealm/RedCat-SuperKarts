@@ -1,7 +1,11 @@
 // Copied unchanged from the JavaScript reconstruction: ../RedCat Superkarts/source/native-menu.js at commit 5bfe0b62 (1.0.3).
 // Change it there first and copy it again; the recomp's menu keeps the JS port's code as it is.
+// recomp: the edition's assets (source/edition.js)
+import {asset as assetPath} from '../edition.js';
 import {assetURL} from './asset-url.js';
-const artPath=name=>'assets/menu/'+name.replace('(IMAGEBASE)','').replace(/\.bmp$/i,'.png').toLowerCase();
+// recomp: the port's own labels in the edition's language (source/locale.js)
+import {t} from '../locale.js';
+const artPath=name=>assetPath('menu/'+name.replace('(IMAGEBASE)','').replace(/\.bmp$/i,'.png').toLowerCase());
 import {adaptNativePortrait} from './native-portrait.js';
 import {nativeFormTabOrder} from './native-tab-order.js';
 import {bindNativeSlider,nativeSliderProperties} from './native-slider.js';
@@ -10,7 +14,7 @@ const nativeColor=value=>{
   return {clWhite:'#ffffff',clBlack:'#000000',clWindowText:'#000000',clSilver:'#c0c0c0',
     clNavy:'#000080',clBtnFace:'#c0c0c0'}[value]??'#000000';
 };
-const labels={btnAdventure:'Avontuur',btnQuickRace:'QuickRace',btnHighscore:'Highscore',btnMainHelp:'Help',btnHelp:'Help',btnMainOptions:'Instellingen',btnMainStop:'Stoppen',btnQuit:'Stoppen',btnBack:'Terug',btnOk:'OK',btnCancel:'Annuleren',btnPrevious:'Vorig karakter',btnNext:'Volgend karakter',btnLeft:'Vorig land',btnRight:'Volgend land',rdoEasy:'Makkelijk',rdoMedium:'Normaal',rdoHard:'Moeilijk',rdoCountry:'Landenrace',rdoTime:'Tijdrace',rdoItem:'Sterrenrace',rdoKeyboard:'Toetsenbord',rdoJoystick:'Joystick',rdoGamepad:'Gamepad',rdoLowQual:'Lage kwaliteit',rdoHighQual:'Hoge kwaliteit',btnAdvanced:'Geavanceerd',btnControlsAdvanced:'Instellen',btnNewPlayer:'Nieuw',btnDeletePlayer:'Verwijderen',btnDefault:'Standaard',btnOverview:'Landinfo'};
+const labels={btnAdventure:t('adventure'),btnQuickRace:t('quickRace'),btnHighscore:t('highscore'),btnMainHelp:t('help'),btnHelp:t('help'),btnMainOptions:t('settings'),btnMainStop:t('quit'),btnQuit:t('quit'),btnBack:t('back'),btnOk:t('ok'),btnCancel:t('cancel'),btnPrevious:t('previousCharacter'),btnNext:t('nextCharacter'),btnLeft:t('previousCountry'),btnRight:t('nextCountry'),rdoEasy:t('easy'),rdoMedium:t('medium'),rdoHard:t('hard'),rdoCountry:t('countryRace'),rdoTime:t('timeRace'),rdoItem:t('starRace'),rdoKeyboard:t('keyboard'),rdoJoystick:t('joystick'),rdoGamepad:t('gamepad'),rdoLowQual:t('lowQuality'),rdoHighQual:t('highQuality'),btnAdvanced:t('advanced'),btnControlsAdvanced:t('setUp'),btnNewPlayer:t('newPlayer'),btnDeletePlayer:t('deletePlayer'),btnDefault:t('defaults'),btnOverview:t('countryInfo')};
 const languageIds={btnAdventure:5,btnQuickRace:6,btnHighscore:7,btnMainHelp:2,btnHelp:2,
   btnMainOptions:3,btnMainStop:4,btnQuit:4,btnBack:15,btnOk:14,btnCancel:64,
   rdoEasy:8,rdoMedium:9,rdoHard:10,rdoCountry:11,rdoTime:12,rdoItem:13,
@@ -88,7 +92,7 @@ export class NativeMenu {
         bindNativeSlider(element,{...p,NeedleWidth:needle?.Width},value=>actions[item.name]?.(value));
         element.oninput=()=>actions[item.name]?.(Number(element.value));
       }else if(['TDaviEdit2','TEdit'].includes(item.class)){
-        element=document.createElement('input');element.type='text';element.value=values[item.name]??'';element.className='native-edit';element.setAttribute('aria-label',text[item.name]||'Naam');element.oninput=()=>actions[item.name]?.(element.value);
+        element=document.createElement('input');element.type='text';element.value=values[item.name]??'';element.className='native-edit';element.setAttribute('aria-label',text[item.name]||t('name'));element.oninput=()=>actions[item.name]?.(element.value);
         if(p.MaxLength)element.maxLength=p.MaxLength;
         if(p.Color==='clNavy')element.style.backgroundColor='#000080';
         if(p['Font.Color']==='clWhite')element.style.color='white';

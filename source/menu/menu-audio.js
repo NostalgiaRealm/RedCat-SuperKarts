@@ -2,6 +2,8 @@
 // Change it there first and copy it again; the recomp's menu keeps the JS port's code as it is.
 // Native menu wrappers 0x45c668 (generic) and 0x45c518 (character).
 // This single voice channel follows sndPlaySound's replacement semantics.
+// recomp: the edition's assets (source/edition.js)
+import {asset as assetPath} from '../edition.js';
 import {NATIVE_MENU_GAIN} from './audio-mixing.js';
 export class MenuAudio {
   constructor(configs,volume=()=>1,manifest={}){this.configs=configs;this.volume=volume;this.manifest=manifest;this.audio=null;this.finish=null;this.last=null;this.missing=new Set();}
@@ -16,7 +18,7 @@ export class MenuAudio {
     // Five referenced samples are absent from both original installation and
     // CD. Preserve their silent failure rather than substitute other sounds.
     if(!asset){this.missing.add(this.last);return false;}
-    const audio=new Audio('assets/'+asset.file);audio.volume=NATIVE_MENU_GAIN;this.audio=audio;
+    const audio=new Audio(assetPath(asset.file));audio.volume=NATIVE_MENU_GAIN;this.audio=audio;
     const completion=new Promise(resolve=>{this.finish=resolve;audio.onended=()=>resolve(true);audio.onerror=()=>resolve(false);});
     try{await audio.play();}catch{return false;}
     return wait?completion:true;

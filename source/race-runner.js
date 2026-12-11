@@ -65,6 +65,7 @@ import { publishKeys, drivable } from './input/race-keys.js';
 import { createAudioSink } from './web/audio.js';
 import * as handoff from './host/race-handoff.js';
 import { packVolumes } from './host/live-volume.js';
+import { t } from './locale.js';
 
 const MODE_W = 640, MODE_H = 480;
 const VK_P = 0x50, VK_SPACE = 0x20, VK_C = 0x43;
@@ -172,7 +173,7 @@ export class RaceRunner {
     this.hideCanvas();
     if (fpsElement) fpsElement.hidden = true;
     if (!self.crossOriginIsolated) {
-      this.error = 'Deze pagina moet cross-origin isolated zijn (COOP/COEP)';
+      this.error = t('crossOrigin');
       return;
     }
     const ctrl = this.ctrl = new Int32Array(new SharedArrayBuffer(CTRL.SIZE * 4));

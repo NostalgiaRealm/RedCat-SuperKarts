@@ -1,0 +1,5 @@
+; 0047950c TfrmAdventBrief_FormShow
+0047950c	8b80e8020000	MOV EAX,dword ptr [EAX + 0x2e8]
+00479512	8b10	MOV EDX,dword ptr [EAX]
+00479514	ff92b0000000	CALL dword ptr [EDX + 0xb0]
+0047951a	c3	RET

@@ -1,0 +1,8 @@
+; 0043aa48 FUN_0043aa48
+0043aa48	3a5032	CMP DL,byte ptr [EAX + 0x32]
+0043aa4b	740a	JZ 0x0043aa57
+0043aa4d	885032	MOV byte ptr [EAX + 0x32],DL
+0043aa50	b201	MOV DL,0x1
+0043aa52	8b08	MOV ECX,dword ptr [EAX]
+0043aa54	ff5138	CALL dword ptr [ECX + 0x38]
+0043aa57	c3	RET

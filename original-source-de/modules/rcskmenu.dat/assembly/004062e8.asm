@@ -1,0 +1,2 @@
+; 004062e8 KERNEL32.DLL::GetCurrentProcessId
+004062e8	ff2514f34700	JMP dword ptr [0x0047f314]

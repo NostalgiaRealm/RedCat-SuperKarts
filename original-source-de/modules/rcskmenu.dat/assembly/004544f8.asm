@@ -1,0 +1,5 @@
+; 004544f8 FUN_004544f8
+004544f8	8b4004	MOV EAX,dword ptr [EAX + 0x4]
+004544fb	8b10	MOV EDX,dword ptr [EAX]
+004544fd	ff5240	CALL dword ptr [EDX + 0x40]
+00454500	c3	RET

@@ -1,0 +1,4 @@
+; 004776ac TfrmHighscore_btnOkClick
+004776ac	c680d402000001	MOV byte ptr [EAX + 0x2d4],0x1
+004776b3	e850dcfcff	CALL 0x00445308
+004776b8	c3	RET

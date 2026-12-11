@@ -1,0 +1,2 @@
+; 0043af6c thunk_FUN_0043af70
+0043af6c	eb02	JMP 0x0043af70

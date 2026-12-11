@@ -1,0 +1,45 @@
+/*
+ * FUN_00463e08 at 00463e08
+ * undefined __register FUN_00463e08(int * param_1, int param_2)
+ * Address ranges: 00463e08-00463e83
+ * Origin: Ghidra decompiler; identifiers and types may be inferred.
+ */
+
+void FUN_00463e08(int *param_1,int param_2)
+
+{
+  char cVar1;
+  undefined2 extraout_var;
+  undefined4 extraout_ECX;
+  undefined4 extraout_EDX;
+  undefined4 *in_FS_OFFSET;
+  undefined4 uStack_20;
+  undefined1 *puStack_1c;
+  undefined1 *puStack_18;
+  int local_8;
+  
+  puStack_18 = &stack0xfffffffc;
+  local_8 = 0;
+  puStack_1c = &LAB_00463e84;
+  uStack_20 = *in_FS_OFFSET;
+  *in_FS_OFFSET = &uStack_20;
+  FUN_0042a860((int)param_1,&local_8);
+  cVar1 = FUN_0044003c(CONCAT22(extraout_var,*(undefined2 *)(param_2 + 4)),local_8);
+  if (cVar1 != '\0') {
+    cVar1 = FUN_00403088(param_1,extraout_EDX,extraout_ECX);
+    if (cVar1 != '\0') {
+      (**(code **)(*param_1 + 0xb0))();
+      FUN_0046443c(param_1);
+      *(undefined4 *)(param_2 + 0xc) = 1;
+      goto LAB_00463e6e;
+    }
+  }
+  FUN_0042582c(param_1,param_2);
+LAB_00463e6e:
+  *in_FS_OFFSET = uStack_20;
+  puStack_18 = &LAB_00463e8b;
+  puStack_1c = (undefined1 *)0x463e83;
+  FUN_00403b50(&local_8);
+  return;
+}
+

@@ -1,0 +1,3 @@
+; 0045cf10 FUN_0045cf10
+0045cf10	8b4008	MOV EAX,dword ptr [EAX + 0x8]
+0045cf13	c3	RET

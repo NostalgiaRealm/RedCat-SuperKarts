@@ -1,0 +1,3 @@
+; 0047a020 TfrmIntro_Timer1Timer
+0047a020	e8e3b2fcff	CALL 0x00445308
+0047a025	c3	RET

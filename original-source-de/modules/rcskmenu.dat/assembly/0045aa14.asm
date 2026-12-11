@@ -1,0 +1,3 @@
+; 0045aa14 FUN_0045aa14
+0045aa14	885010	MOV byte ptr [EAX + 0x10],DL
+0045aa17	c3	RET

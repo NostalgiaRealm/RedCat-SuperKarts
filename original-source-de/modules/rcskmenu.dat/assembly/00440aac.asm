@@ -1,0 +1,5 @@
+; 00440aac FUN_00440aac
+00440aac	88501c	MOV byte ptr [EAX + 0x1c],DL
+00440aaf	8b4004	MOV EAX,dword ptr [EAX + 0x4]
+00440ab2	e8d9040000	CALL 0x00440f90
+00440ab7	c3	RET

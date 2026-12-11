@@ -1,0 +1,2 @@
+; 0042f0ac FUN_0042f0ac
+0042f0ac	c3	RET

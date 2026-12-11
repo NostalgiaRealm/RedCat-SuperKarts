@@ -1,0 +1,16 @@
+; 0045bad0 FUN_0045bad0
+0045bad0	55	PUSH EBP
+0045bad1	8bec	MOV EBP,ESP
+0045bad3	83c4f8	ADD ESP,-0x8
+0045bad6	dd4508	FLD double ptr [EBP + 0x8]
+0045bad9	d835fcba4500	FDIV float ptr [0x0045bafc]
+0045badf	dd5df8	FSTP double ptr [EBP + -0x8]
+0045bae2	9b	WAIT
+0045bae3	dd45f8	FLD double ptr [EBP + -0x8]
+0045bae6	e8b56efaff	CALL 0x004029a0
+0045baeb	d80d00bb4500	FMUL float ptr [0x0045bb00]
+0045baf1	e8c66efaff	CALL 0x004029bc
+0045baf6	59	POP ECX
+0045baf7	59	POP ECX
+0045baf8	5d	POP EBP
+0045baf9	c20800	RET 0x8

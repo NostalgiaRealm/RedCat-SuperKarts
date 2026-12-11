@@ -11,7 +11,7 @@ import { dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const { chromium } = await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE || join(ROOT, '..', 'RedCat Superkarts', 'node_modules', 'playwright', 'index.mjs')).href);
-const BASE = process.argv[2] || 'http://127.0.0.1:4190/';
+const BASE = process.argv[2] || 'http://127.0.0.1:4190/?lang=nl';   // (the language chooser: ?lang= starts that edition)
 const OUT = process.argv[3] || join(ROOT, 'evidence', 'frames', 'menu');
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, headless: true,

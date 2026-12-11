@@ -1,0 +1,10 @@
+; 0042a2ac FUN_0042a2ac
+0042a2ac	33c9	XOR ECX,ECX
+0042a2ae	890a	MOV dword ptr [EDX],ECX
+0042a2b0	33c9	XOR ECX,ECX
+0042a2b2	894a04	MOV dword ptr [EDX + 0x4],ECX
+0042a2b5	8b4838	MOV ECX,dword ptr [EAX + 0x38]
+0042a2b8	894a08	MOV dword ptr [EDX + 0x8],ECX
+0042a2bb	8b403c	MOV EAX,dword ptr [EAX + 0x3c]
+0042a2be	89420c	MOV dword ptr [EDX + 0xc],EAX
+0042a2c1	c3	RET

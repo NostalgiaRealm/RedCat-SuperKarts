@@ -1,0 +1,2 @@
+; 0041ea64 COMCTL32.DLL::ImageList_GetBkColor
+0041ea64	ff2554f74700	JMP dword ptr [0x0047f754]

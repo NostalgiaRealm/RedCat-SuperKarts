@@ -1,0 +1,3 @@
+; 00432a6c FUN_00432a6c
+00432a6c	ff406c	INC dword ptr [EAX + 0x6c]
+00432a6f	c3	RET

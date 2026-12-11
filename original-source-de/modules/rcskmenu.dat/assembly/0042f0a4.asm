@@ -1,0 +1,5 @@
+; 0042f0a4 FUN_0042f0a4
+0042f0a4	92	XCHG EAX,EDX
+0042f0a5	8b08	MOV ECX,dword ptr [EAX]
+0042f0a7	ff5160	CALL dword ptr [ECX + 0x60]
+0042f0aa	c3	RET

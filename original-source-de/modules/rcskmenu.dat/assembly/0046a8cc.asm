@@ -1,0 +1,9 @@
+; 0046a8cc TfrmDisplaySettings_btnOkClick
+0046a8cc	53	PUSH EBX
+0046a8cd	8bd8	MOV EBX,EAX
+0046a8cf	8bc3	MOV EAX,EBX
+0046a8d1	e8f6fcffff	CALL 0x0046a5cc
+0046a8d6	8bc3	MOV EAX,EBX
+0046a8d8	e82baafdff	CALL 0x00445308
+0046a8dd	5b	POP EBX
+0046a8de	c3	RET

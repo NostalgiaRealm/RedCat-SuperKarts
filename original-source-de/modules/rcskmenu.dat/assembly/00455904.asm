@@ -1,0 +1,2 @@
+; 00455904 WINMM.DLL::mciGetErrorStringA
+00455904	ff2580f74700	JMP dword ptr [0x0047f780]

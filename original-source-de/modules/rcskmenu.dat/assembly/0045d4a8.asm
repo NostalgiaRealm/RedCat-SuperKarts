@@ -1,0 +1,3 @@
+; 0045d4a8 FUN_0045d4a8
+0045d4a8	8a80d4020000	MOV AL,byte ptr [EAX + 0x2d4]
+0045d4ae	c3	RET

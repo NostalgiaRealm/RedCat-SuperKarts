@@ -1,5 +1,7 @@
 // Copied unchanged from the JavaScript reconstruction: ../RedCat Superkarts/source/native-display-settings.js at commit 5bfe0b62 (1.0.3).
 // Change it there first and copy it again; the recomp's menu keeps the JS port's code as it is.
+// recomp: the port's own notes in the edition's language (source/locale.js)
+import {t} from '../locale.js';
 // rcskmenu.dat 46a350 reads the controls;46a5a0 commits them. This dialog's
 // ordinary Windows widgets and captions come from its original Delphi form.
 export function nativeDisplayControls(value){
@@ -16,9 +18,9 @@ export function nativeDisplayFields(value){
     alpha:value.alphaBlending?2:0,reducedEffects:value.particles?0:1};
 }
 const unavailable={
-  cboDriver:'De browser kiest de videokaart.',
-  chkRenderToSystemMemory:'De browser beheert het rendergeheugen.',
-  chkWaitVbl:'De browser synchroniseert de weergave met het beeldscherm.',
+  cboDriver:t('driverByBrowser'),
+  chkRenderToSystemMemory:t('memoryByBrowser'),
+  chkWaitVbl:t('vsyncByBrowser'),
 };
 const css=`
 .native-display-wrap{min-height:calc(100dvh - 32px);display:grid;place-items:center}
@@ -91,7 +93,7 @@ export function createNativeDisplaySettings(form,value,{onOk,onCancel}){
       label.append(input,document.createTextNode(p.Caption));el.append(label);
       if(unavailable[item.name])el.title=unavailable[item.name];
     }else if(item.class==='TComboBox'){
-      const select=document.createElement('select');select.dataset.native=item.name;select.disabled=true;select.title=unavailable[item.name]??'De browser beheert deze instelling.';
+      const select=document.createElement('select');select.dataset.native=item.name;select.disabled=true;select.title=unavailable[item.name]??t('settingByBrowser');
       for(const text of p['Items.Strings']??[]){const option=document.createElement('option');option.textContent=text;select.append(option);}
       el.append(select);
     }else if(item.class==='TButton'){

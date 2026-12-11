@@ -1,0 +1,4 @@
+; 004365dc FUN_004365dc
+004365dc	83caff	OR EDX,0xffffffff
+004365df	e86cffffff	CALL 0x00436550
+004365e4	c3	RET

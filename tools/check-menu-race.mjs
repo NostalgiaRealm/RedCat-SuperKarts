@@ -35,7 +35,8 @@ const form = (name, timeout = 30000) => page.waitForSelector(`[data-form=${name}
 const btn = (name) => page.locator(`[data-native=${name}]`);
 const shot = (name) => page.screenshot({ path: join(OUT, name + '.png') });
 const state = () => page.evaluate(() => window.rcsk.state);
-const store = (key) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), key);
+// the edition's saves: the German edition keeps them under rcsk.de.* (source/edition.js)
+const store = (key) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), process.env.RCSK_LANG === 'de' ? key.replace(/^rcsk\./, 'rcsk.de.') : key);
 const currentForm = () => page.evaluate(() => document.querySelector('#screen:not([hidden]) [data-form]')?.dataset.form || null);
 const game = () => page.evaluate(() => { const r = window.rcsk.runner; return { active: r.active, ticks: Atomics.load(r.ctrl, 3), phase: Atomics.load(r.ctrl, 4), waiting: Atomics.load(r.ctrl, 15) === 1 }; });
 const until = (fn, arg, timeout = 120000) => page.waitForFunction(fn, arg, { timeout, polling: 50 });
@@ -93,7 +94,8 @@ async function through(stops, tag) {
 
 try {
   // ?cheats: the race's own Ctrl+F+I (0x429a90) answers only with the cheats option (source/host/safeguards.js)
-  await page.goto(BASE + '?skipIntro&cheats');
+  // RCSK_LANG=de: the German edition (the chooser's ?lang=)
+  await page.goto(BASE + '?skipIntro&cheats' + (process.env.RCSK_LANG ? '&lang=' + process.env.RCSK_LANG : ''));
   await form('TFRMMAIN');
   await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('rcsk.')) localStorage.removeItem(k); });
   await page.reload(); await form('TFRMMAIN');
@@ -121,7 +123,7 @@ try {
     assert.equal(await currentForm(), 'TFRMMAIN');
     const board = (await store('rcsk.race-save.v1')).boards?.[0]?.[0];
     report.quickBoard = board;
-    assert.equal(board?.name, 'Speler 1');
+    assert.equal(board?.name, process.env.RCSK_LANG === 'de' ? 'Spieler 1' : 'Speler 1');
     assert.equal(board.totalRaceMs, save.lastResult.PLAYER.tracktime);
   });
 
@@ -173,8 +175,11 @@ try {
     assert.equal(last.PLAYER.finished, 1);
     assert.deepEqual(report.forms.adventure, ['TFRMREQUESTER', 'TFRMEDITBOX', 'TFRMADVENTBRIEF']);
     assert.equal(await currentForm(), 'TFRMADVENTBRIEF');
-    if (last.PLAYER.position > 2) assert.deepEqual(profile1, profile0);
-    else assert.notDeepEqual(profile1, profile0);
+    // the progress (finishRace writes the event's country and race type into the profile either way: the German
+    // adventure starts in Germany, so those change there even without a win)
+    const progress = (p) => ({ adventure: p.adventure, matrix: p.matrix, completed: p.completed });
+    if (last.PLAYER.position > 2) assert.deepEqual(progress(profile1), progress(profile0));
+    else assert.notDeepEqual(progress(profile1), progress(profile0));
   });
 } finally {
   report.seconds = Math.round((Date.now() - t0) / 1000);

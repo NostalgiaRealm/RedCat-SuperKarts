@@ -1,0 +1,3 @@
+; 0045aa10 FUN_0045aa10
+0045aa10	8a4010	MOV AL,byte ptr [EAX + 0x10]
+0045aa13	c3	RET

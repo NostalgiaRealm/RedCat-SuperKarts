@@ -1,0 +1,4 @@
+; 00471780 TfrmTimeTrialDebrief_btnBackClick
+00471780	c680d402000008	MOV byte ptr [EAX + 0x2d4],0x8
+00471787	e87c3bfdff	CALL 0x00445308
+0047178c	c3	RET

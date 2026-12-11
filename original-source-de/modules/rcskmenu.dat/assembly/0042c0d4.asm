@@ -1,0 +1,4 @@
+; 0042c0d4 FUN_0042c0d4
+0042c0d4	8b10	MOV EDX,dword ptr [EAX]
+0042c0d6	ff5274	CALL dword ptr [EDX + 0x74]
+0042c0d9	c3	RET

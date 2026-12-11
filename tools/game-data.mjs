@@ -18,6 +18,7 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { EDITIONS } from './editions.mjs';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const JS = join(ROOT, '..', 'RedCat Superkarts');
@@ -27,8 +28,25 @@ export const RANGED = /\.img$/i;
 export const PAGE = 16384;           // the unit of a ranged file the browser fetches and keeps (preload.json counts in it)
 const SKIP = /^(rcsk\.exe|rcskspel\.dat|rcskmenu\.dat|rcmovie\.dat|smackw32\.dll|rcsk\.hlp|rcsk\.cnt|rcsk\.gid|debug\.txt)$/i;
 
-/** [{ name, size, from }] sorted by name: the files of files.json and of the package's data/. */
-export function raceFiles({ data = process.env.SUPERKARTS_DATA || DEFAULT_DATA, disc = process.env.SUPERKARTS_DISC || DEFAULT_DISC } = {}) {
+/**
+ * [{ name, size, from }] sorted by name: the files of files.json and of the package's data/. edition 'de': the German
+ * disc's files under the same names (tools/editions.mjs): there is no German installation, and the CD holds two files
+ * the installer leaves out (rcs.chk, redcat.cmp), so the Dutch installation's list of names is taken and every file is
+ * read from the German CD (checked 2026-12-11: the German CD has every one of those 89 names).
+ */
+export function raceFiles({ data = process.env.SUPERKARTS_DATA || DEFAULT_DATA, disc = process.env.SUPERKARTS_DISC || DEFAULT_DISC, edition = 'nl' } = {}) {
+  if (edition !== 'nl') {
+    const de = EDITIONS[edition];
+    const names = raceFiles({ data, disc }).files.map((f) => f.name);
+    const onCd = new Map();
+    for (const dir of [join(de.disc, 'game'), join(de.disc, 'Game'), de.disc]) {
+      if (!existsSync(dir)) continue;
+      for (const n of readdirSync(dir)) { const p = join(dir, n); if (!onCd.has(n.toLowerCase()) && statSync(p).isFile()) onCd.set(n.toLowerCase(), p); }
+    }
+    if (!onCd.size) throw new Error('the ' + de.name + ' CD copy was not found at ' + de.disc + ' (SUPERKARTS_DISC_DE)');
+    const files = names.map((name) => { const from = onCd.get(name.toLowerCase()); if (!from) throw new Error(name + ' is not on the ' + de.name + ' CD'); return { name, size: statSync(from).size, from }; });
+    return { files, data: null, disc: de.disc };
+  }
   if (!existsSync(data)) throw new Error('the game files were not found at ' + data + ' (SUPERKARTS_DATA)');
   const onDisc = new Map();
   for (const dir of [join(disc, 'Game'), disc]) {

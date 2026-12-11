@@ -1,0 +1,4 @@
+; 0044d2a4 FUN_0044d2a4
+0044d2a4	8b4004	MOV EAX,dword ptr [EAX + 0x4]
+0044d2a7	8b4008	MOV EAX,dword ptr [EAX + 0x8]
+0044d2aa	c3	RET

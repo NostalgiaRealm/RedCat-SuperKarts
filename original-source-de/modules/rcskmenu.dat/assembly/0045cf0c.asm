@@ -1,0 +1,3 @@
+; 0045cf0c FUN_0045cf0c
+0045cf0c	885006	MOV byte ptr [EAX + 0x6],DL
+0045cf0f	c3	RET

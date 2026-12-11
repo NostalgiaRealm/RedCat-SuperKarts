@@ -1,0 +1,5 @@
+; 00460f48 TfrmRequester_FormShow
+00460f48	8b90ec020000	MOV EDX,dword ptr [EAX + 0x2ec]
+00460f4e	8b80e4020000	MOV EAX,dword ptr [EAX + 0x2e4]
+00460f54	e83799fcff	CALL 0x0042a890
+00460f59	c3	RET

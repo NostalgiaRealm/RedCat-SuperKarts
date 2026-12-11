@@ -1,6 +1,8 @@
 // Copied unchanged from the JavaScript reconstruction: ../RedCat Superkarts/source/help-viewer.js at commit 5bfe0b62 (1.0.3).
 // Change it there first and copy it again; the recomp's menu keeps the JS port's code as it is.
 import {HelpNavigation} from './help-navigation.js';
+// recomp: the window's own controls in the edition's language (source/locale.js)
+import {t} from '../locale.js';
 
 /** Browser window controls around unmodified original Help topic content. */
 export class HelpViewer {
@@ -35,14 +37,14 @@ export class HelpViewer {
     const scroll=retainScroll?screen.scrollTop:restore?navigation.current.scrollTop:0;
     const root=document.createElement('div');root.className='help-window';this.root=root;
     const header=document.createElement('header'),title=document.createElement('h1');
-    title.textContent=data.title;header.append(title,button('Terug',this.onClose));
-    const toolbar=document.createElement('div');toolbar.className='help-toolbar';toolbar.setAttribute('role','toolbar');toolbar.setAttribute('aria-label','Helpnavigatie');
+    title.textContent=data.title;header.append(title,button(t('back'),this.onClose));
+    const toolbar=document.createElement('div');toolbar.className='help-toolbar';toolbar.setAttribute('role','toolbar');toolbar.setAttribute('aria-label',t('helpNavigation'));
     const control=(label,action,handler)=>{
       const item=button(label,handler);item.dataset.helpAction=action;toolbar.append(item);return item;
     };
-    control('Inhoud','contents',()=>this.visit(data.startTopic));
-    control('Vorige','back',()=>this.back()).disabled=!navigation.canBack;
-    for(const [label,panel]of [['Index','index'],['Geschiedenis','history']]){
+    control(t('helpContents'),'contents',()=>this.visit(data.startTopic));
+    control(t('helpPrevious'),'back',()=>this.back()).disabled=!navigation.canBack;
+    for(const [label,panel]of [[t('helpIndex'),'index'],[t('helpHistory'),'history']]){
       const item=control(label,panel,()=>{
         this.panel=this.panel===panel?null:panel;this.render(false,true);
         (this.root.querySelector('.help-navigation-panel input')
@@ -61,14 +63,14 @@ export class HelpViewer {
     root.append(nav);
     if(this.panel){
       const panel=document.createElement('section');panel.className='help-navigation-panel';panel.dataset.helpPanel=this.panel;
-      const heading=document.createElement('h2');heading.textContent=this.panel==='index'?'Index':'Geschiedenis';panel.append(heading);
+      const heading=document.createElement('h2');heading.textContent=this.panel==='index'?t('helpIndex'):t('helpHistory');panel.append(heading);
       if(this.panel==='history'){
         const list=document.createElement('ol');
         for(const id of navigation.history){const row=document.createElement('li');row.append(topicLink(navigation.topics.get(id)));list.append(row);}
         panel.append(list);
       }else{
-        const label=document.createElement('label');label.textContent='Trefwoord: ';
-        const input=document.createElement('input');input.type='search';input.setAttribute('aria-label','Trefwoord');label.append(input);panel.append(label);
+        const label=document.createElement('label');label.textContent=t('helpKeywordLabel');
+        const input=document.createElement('input');input.type='search';input.setAttribute('aria-label',t('helpKeyword'));label.append(input);panel.append(label);
         // InputController leaves edit fields to their own keyboard handling.
         input.onkeydown=event=>{
           if(event.code==='Escape'){event.preventDefault();event.stopPropagation();this.closePanel();}

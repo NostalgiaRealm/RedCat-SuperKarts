@@ -1,0 +1,4 @@
+; 00453e18 FUN_00453e18
+00453e18	8b10	MOV EDX,dword ptr [EAX]
+00453e1a	ff5274	CALL dword ptr [EDX + 0x74]
+00453e1d	c3	RET

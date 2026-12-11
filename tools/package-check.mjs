@@ -114,9 +114,10 @@ const reached = new Set();
 
 { // asset paths written out in the scripts and the page; what the menu names through manifest.json
   const texts = [html, ...[...reached].map((f) => fs.readFileSync(path.join(SITE, f), 'utf8'))].join('\n');
-  const literal = [...new Set([...texts.matchAll(/assets\/[A-Za-z0-9_.\/-]+\.(?:png|wav|json|svg|ico|mp4|ttf)/g)].map((m) => m[0]))];
+  const literal = [...new Set([...texts.matchAll(/assets(?:-de)?\/[A-Za-z0-9_.\/-]+\.(?:png|wav|json|svg|ico|mp4|ttf)/g)].map((m) => m[0]))];
   const missing = literal.filter((p) => !exists(p));
-  check(literal.length > 10 && missing.length === 0, `scripts and page: the ${literal.length} asset paths written out in them are in the folder`, missing.slice(0, 5).join(' '));
+  // (most paths are built through source/edition.js asset() now, per edition; the ones still written out must exist)
+  check(literal.length >= 5 && missing.length === 0, `scripts and page: the ${literal.length} asset paths written out in them are in the folder`, missing.slice(0, 5).join(' '));
   const manifest = JSON.parse(fs.readFileSync(path.join(SITE, 'assets/manifest.json'), 'utf8'));
   const config = JSON.parse(fs.readFileSync(path.join(SITE, 'assets/config.json'), 'utf8'));
   const named = [];
@@ -159,8 +160,8 @@ const lists = JSON.parse(fs.readFileSync(path.join(SITE, APP, 'game/preload.json
   const ranged = all.filter((f) => f.endsWith('.gz') && (RANGED.test(f.slice(0, -3)) || /\.(wav|mp4)$/i.test(f.slice(0, -3))));
   check(ranged.length === 0, 'no .gz next to a file read by byte ranges (rcs.img, rc.img) or played by a media element (.wav, .mp4)', ranged.join(' '));
   const top = fs.readdirSync(SITE).sort();
-  const extra = top.filter((x) => !['app', 'assets', 'data', 'index.html', 'index.html.gz', 'build.json'].includes(x));
-  check(extra.length === 0, 'top level: app/ assets/ data/ index.html build.json and nothing else', extra.join(' '));
+  const extra = top.filter((x) => !['app', 'assets', 'data', 'assets-de', 'data-de', 'index.html', 'index.html.gz', 'build.json'].includes(x));
+  check(extra.length === 0, 'top level: app/ assets/ data/ (and the German edition\'s assets-de/ data-de/) index.html build.json and nothing else', extra.join(' '));
   const unwanted = all.filter((f) => /\.(exe|dll|map|mjs|log|py|sh)$/i.test(f) || /(^|\/)\./.test(f) || /node_modules/.test(f));
   check(unwanted.length === 0, 'no programs, tools, logs or hidden files in the folder', unwanted.slice(0, 4).join(' '));
   const names = all.filter((f) => !/^[A-Za-z0-9 _.\/-]+$/.test(f));

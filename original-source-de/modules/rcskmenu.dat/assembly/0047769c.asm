@@ -1,0 +1,4 @@
+; 0047769c TfrmHighscore_btnCancelClick
+0047769c	c680d402000002	MOV byte ptr [EAX + 0x2d4],0x2
+004776a3	e860dcfcff	CALL 0x00445308
+004776a8	c3	RET

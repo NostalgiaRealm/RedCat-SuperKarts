@@ -1,0 +1,4 @@
+; 0045aa18 FUN_0045aa18
+0045aa18	8b4018	MOV EAX,dword ptr [EAX + 0x18]
+0045aa1b	e8dc9dffff	CALL 0x004547fc
+0045aa20	c3	RET

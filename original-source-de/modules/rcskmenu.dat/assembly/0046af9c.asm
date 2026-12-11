@@ -1,0 +1,9 @@
+; 0046af9c FUN_0046af9c
+0046af9c	53	PUSH EBX
+0046af9d	8bd8	MOV EBX,EAX
+0046af9f	8bc3	MOV EAX,EBX
+0046afa1	8b10	MOV EDX,dword ptr [EAX]
+0046afa3	ff92d8000000	CALL dword ptr [EDX + 0xd8]
+0046afa9	8a83d4020000	MOV AL,byte ptr [EBX + 0x2d4]
+0046afaf	5b	POP EBX
+0046afb0	c3	RET

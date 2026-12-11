@@ -1,0 +1,2 @@
+; 0041e998 COMCTL32.DLL::InitCommonControls
+0041e998	ff2570f74700	JMP dword ptr [0x0047f770]

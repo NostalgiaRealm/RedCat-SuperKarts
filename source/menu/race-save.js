@@ -1,11 +1,15 @@
 // Copied unchanged from the JavaScript reconstruction: ../RedCat Superkarts/source/race-save.js at commit 5bfe0b62 (1.0.3).
 // Change it there first and copy it again; the recomp's menu keeps the JS port's code as it is.
+// recomp: the edition's saves (source/edition.js: the German edition's apart, rcsk.de.*)
+import {saveStorage} from '../edition.js';
+// recomp: the port's QuickRace name in the edition's language (source/locale.js)
+import {t} from '../locale.js';
 import {insertNativeHighscore} from './simulation/native-results.js';
 
 const key='rcsk.race-save.v1';
 const emptyEntry=()=>({name:'',character:0,totalRaceMs:0,bestLapMs:0,difficulty:0});
 const empty=()=>({boards:Array.from({length:6},()=>Array.from({length:5},emptyEntry)),
-  bestTimes:{},lastResult:null,quickRaceName:'Speler 1',
+  bestTimes:{},lastResult:null,quickRaceName:t('quickRaceName'),
   profiles:Array(30).fill(null),selectedSlot:-1,locks:null});
 const validPosition=value=>Number.isInteger(value)&&value>=0&&value<=9;
 // Race.ini PLAYER.position survives unfinished races. Saves from before this
@@ -18,7 +22,7 @@ const savedPlayerPosition=save=>validPosition(save.playerPosition)?save.playerPo
 export function readRaceSave(storage){
   const result=empty();
   try{
-    if(storage===undefined)storage=globalThis.localStorage;
+    if(storage===undefined)storage=saveStorage();
     const value=JSON.parse(storage.getItem(key));
     if(!value||typeof value!=='object')return result;
     if(typeof value.quickRaceName==='string')result.quickRaceName=value.quickRaceName;
@@ -59,7 +63,7 @@ export function readRaceSave(storage){
 
 export function writeRaceSave(save,storage){
   try{
-    if(storage===undefined)storage=globalThis.localStorage;
+    if(storage===undefined)storage=saveStorage();
     storage.setItem(key,JSON.stringify(save));return true;
   }catch{return false;}
 }

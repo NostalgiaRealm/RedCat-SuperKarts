@@ -1,0 +1,10 @@
+; 0045bf9c TDataModule1_defOkButtonButtonStateChange
+0045bf9c	55	PUSH EBP
+0045bf9d	8bec	MOV EBP,ESP
+0045bf9f	807d0801	CMP byte ptr [EBP + 0x8],0x1
+0045bfa3	7509	JNZ 0x0045bfae
+0045bfa5	b201	MOV DL,0x1
+0045bfa7	b02c	MOV AL,0x2c
+0045bfa9	e84ef6ffff	CALL 0x0045b5fc
+0045bfae	5d	POP EBP
+0045bfaf	c20800	RET 0x8

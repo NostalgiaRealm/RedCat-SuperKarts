@@ -1,0 +1,8 @@
+; 0041decc FUN_0041decc
+0041decc	8b4020	MOV EAX,dword ptr [EAX + 0x20]
+0041decf	8b4010	MOV EAX,dword ptr [EAX + 0x10]
+0041ded2	85c0	TEST EAX,EAX
+0041ded4	7507	JNZ 0x0041dedd
+0041ded6	6a0b	PUSH 0xb
+0041ded8	e83b8afeff	CALL 0x00406918
+0041dedd	c3	RET

@@ -1,0 +1,4 @@
+; 0043d00c FUN_0043d00c
+0043d00c	8b4028	MOV EAX,dword ptr [EAX + 0x28]
+0043d00f	8b4048	MOV EAX,dword ptr [EAX + 0x48]
+0043d012	c3	RET

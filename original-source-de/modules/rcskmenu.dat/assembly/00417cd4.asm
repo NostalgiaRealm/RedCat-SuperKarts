@@ -1,0 +1,4 @@
+; 00417cd4 FUN_00417cd4
+00417cd4	8b4010	MOV EAX,dword ptr [EAX + 0x10]
+00417cd7	8a401c	MOV AL,byte ptr [EAX + 0x1c]
+00417cda	c3	RET

@@ -1,0 +1,3 @@
+; 00479edc FUN_00479edc
+00479edc	b001	MOV AL,0x1
+00479ede	c3	RET

@@ -1,0 +1,3 @@
+; 00429bf0 FUN_00429bf0
+00429bf0	8a4048	MOV AL,byte ptr [EAX + 0x48]
+00429bf3	c3	RET

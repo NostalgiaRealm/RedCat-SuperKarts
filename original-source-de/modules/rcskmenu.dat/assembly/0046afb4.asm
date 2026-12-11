@@ -1,0 +1,3 @@
+; 0046afb4 FUN_0046afb4
+0046afb4	b001	MOV AL,0x1
+0046afb6	c3	RET

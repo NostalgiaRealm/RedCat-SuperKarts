@@ -1,0 +1,2 @@
+; 0041ea78 COMCTL32.DLL::ImageList_Draw
+0041ea78	ff2550f74700	JMP dword ptr [0x0047f750]

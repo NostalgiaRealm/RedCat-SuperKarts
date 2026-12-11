@@ -1,0 +1,3 @@
+; 0041ba70 FUN_0041ba70
+0041ba70	ff4004	INC dword ptr [EAX + 0x4]
+0041ba73	c3	RET

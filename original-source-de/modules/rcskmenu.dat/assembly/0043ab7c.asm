@@ -1,0 +1,8 @@
+; 0043ab7c FUN_0043ab7c
+0043ab7c	8b5038	MOV EDX,dword ptr [EAX + 0x38]
+0043ab7f	85d2	TEST EDX,EDX
+0043ab81	7407	JZ 0x0043ab8a
+0043ab83	8bc2	MOV EAX,EDX
+0043ab85	8b10	MOV EDX,dword ptr [EAX]
+0043ab87	ff521c	CALL dword ptr [EDX + 0x1c]
+0043ab8a	c3	RET

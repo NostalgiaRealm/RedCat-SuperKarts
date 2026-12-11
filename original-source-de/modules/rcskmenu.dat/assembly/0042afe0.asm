@@ -1,0 +1,11 @@
+; 0042afe0 FUN_0042afe0
+0042afe0	53	PUSH EBX
+0042afe1	6683b8fa00000000	CMP word ptr [EAX + 0xfa],0x0
+0042afe9	7412	JZ 0x0042affd
+0042afeb	8bca	MOV ECX,EDX
+0042afed	8bd8	MOV EBX,EAX
+0042afef	8bd0	MOV EDX,EAX
+0042aff1	8b83fc000000	MOV EAX,dword ptr [EBX + 0xfc]
+0042aff7	ff93f8000000	CALL dword ptr [EBX + 0xf8]
+0042affd	5b	POP EBX
+0042affe	c3	RET

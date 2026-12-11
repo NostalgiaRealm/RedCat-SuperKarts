@@ -1,9 +1,9 @@
 # RedCat SuperKarts, recompiled
 
-**Version 2.0.3** · [Changelog](CHANGELOG.md) · [Release notes](docs/releases/2.0.3.md) ·
+**Version 2.1.0** · [Changelog](CHANGELOG.md) · [Release notes](docs/releases/2.1.0.md) ·
 [Play in the browser](https://games.nostalgiarealm.com/redcatsuperkarts/) ·
-[GitHub downloads](https://github.com/NostalgiaRealm/RedCat-SuperKarts/releases/tag/v2.0.3) ·
-[GitLab downloads](https://gitlab.com/Nostalgia_Realm/RedCat-SuperKarts/-/releases/v2.0.3)
+[GitHub downloads](https://github.com/NostalgiaRealm/RedCat-SuperKarts/releases/tag/v2.1.0) ·
+[GitLab downloads](https://gitlab.com/Nostalgia_Realm/RedCat-SuperKarts/-/releases/v2.1.0)
 
 > **This is a static recompilation, not a reconstruction.** From version 2.0.0 RedCat SuperKarts runs the
 > game's own original race program, `rcskspel.dat` (Davilex, 2000), recompiled from x86 machine code to
@@ -34,6 +34,28 @@ The original program, its decompilation and the analysis that the recompiler and
 [`original-source/`](original-source/README.md) (recovered code and indexes, not the developers' source
 project). The game's data files (`rcs.img` and the rest, 204 MB) are not in the repository; the website and the
 desktop packages carry them, and a build reads them from an installation ([Run it](#run-it)).
+
+## Languages: Dutch and German
+
+The game starts with a language chooser, as Alex Builds His Farm does: **Nederlands** plays the Dutch edition (the
+KART disc, v 1.0.0.17), **Deutsch** the German one (RCKARTDE, v 1.0.0.8). The choice is remembered and preselected next
+time (before any choice the browser's language decides), and the 文 / A button in the menus goes back to the chooser. A
+pad moves between the languages with the stick or D-pad and starts with A.
+
+Both editions run the same recompiled race: `rcskspel.dat`, `RCSK.exe`, `RCMovie.dat` and `SMACKW32.DLL` are byte for
+byte the same on both discs. What differs is data, and each edition has its own:
+
+- **The race's files:** the German `rcs.img` (voices, HUD art), `language.ini` and `overlay.ini` (German HUD texts) and
+  `track.ini` (two values differ) come from the German disc (`data-de/` on the website; `public/game/de/` has its file
+  and preload lists).
+- **The menu:** its art, voices, movies, help and texts (`shellang.ini`'s German table, `DU brief.dat` and
+  `DU shellimg.dat`, which start the adventure in Germany and unlock the countries in another order) in
+  `public/assets-de/`, made from the German disc by `tools/editions/build-edition.mjs`. The German menu program is
+  another build of `rcskmenu.dat`: its decompilation and the comparison with the Dutch one are in
+  [`original-source-de/`](original-source-de/menu-differences.md); its forms are the German ones. The port's own texts
+  (settings, touch controls, notices) are in both languages (`source/locale.js`).
+- **Saves:** each language keeps its own Adventure profiles, highscores, records and unlocks (the German ones under
+  `rcsk.de.*`), as Alex keeps a save per language; the settings (keys, volumes, display) are shared.
 
 ## Intentional differences from the original
 
@@ -80,6 +102,8 @@ explained, with the original's behaviour and its cost, in [`docs/intentional-dif
   Windows' clock).
 
 **Menu and saves**
+- **Language chooser:** the game starts with a choice between the Dutch and the German edition (each was a disc of its
+  own); each language keeps its own saves.
 - **Menu:** the JavaScript reconstruction's menu, saves and settings instead of the original's Delphi menu program;
   it hands the race the same INI settings and reads the results back. The loading picture follows the race type, as
   the original does.

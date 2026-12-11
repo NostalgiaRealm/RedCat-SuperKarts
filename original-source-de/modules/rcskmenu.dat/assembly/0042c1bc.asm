@@ -1,0 +1,3 @@
+; 0042c1bc FUN_0042c1bc
+0042c1bc	c7420c01000000	MOV dword ptr [EDX + 0xc],0x1
+0042c1c3	c3	RET

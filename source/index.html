@@ -12,35 +12,47 @@
   <link rel="stylesheet" href="source/style.css">
 </head>
 <body>
-  <main id="app">
-    <canvas id="game" width="640" height="480" aria-label="Race" hidden></canvas>
-    <div id="fps-counter" hidden aria-label="Beelden per seconde"></div>
+  <!-- recomp: the language chooser (source/chooser.js), as Alex Builds His Farm's -->
+  <main id="chooser" hidden>
+    <article class="card">
+      <div class="art"><img src="assets/textures/e00_a_hi.tga.png" alt=""><img class="brand" src="assets/menu/mn_0003x.png" alt="SuperKarts"></div>
+      <section class="languages" aria-labelledby="chooser-title">
+        <h1 id="chooser-title">RedCat SuperKarts</h1>
+        <fieldset><legend id="chooser-prompt">Kies je taal</legend><div id="chooser-options"></div></fieldset>
+        <button id="chooser-play" class="primary">Spelen <span aria-hidden="true">→</span></button>
+      </section>
+    </article>
+  </main>
+  <button id="language-switch" type="button" aria-label="Taal" hidden>文 / A</button>
+  <main id="app" hidden>
+    <canvas id="game" width="640" height="480" aria-label="Race" data-i18n-aria-label="raceCanvas" hidden></canvas>
+    <div id="fps-counter" hidden aria-label="Beelden per seconde" data-i18n-aria-label="fps"></div>
     <section id="screen" aria-live="polite"></section>
     <section id="intro" hidden>
       <video id="movie" playsinline preload="metadata"></video>
-      <div class="movie-actions"><button id="movie-audio" hidden>Geluid inschakelen</button><button id="skip-movie" hidden>Overslaan</button></div>
+      <div class="movie-actions"><button id="movie-audio" data-i18n="movieAudio" hidden>Geluid inschakelen</button><button id="skip-movie" data-i18n="skipMovie" hidden>Overslaan</button></div>
     </section>
-    <div id="touch-controls" aria-label="Aanraakbediening" hidden>
-      <div id="touch-wheel" role="group" aria-label="Stuur: links en rechts sturen, boven gas geven, onder achteruit" aria-describedby="touch-wheel-help" tabindex="0">
+    <div id="touch-controls" aria-label="Aanraakbediening" data-i18n-aria-label="touchControls" hidden>
+      <div id="touch-wheel" role="group" aria-label="Stuur: links en rechts sturen, boven gas geven, onder achteruit" data-i18n-aria-label="touchWheel" aria-describedby="touch-wheel-help" tabindex="0">
         <img src="assets/touch/steering-wheel.svg" alt="" draggable="false">
-        <span class="touch-wheel-forward" aria-hidden="true">▲ Gas</span>
-        <span class="touch-wheel-reverse" aria-hidden="true">Achteruit ▼</span>
+        <span class="touch-wheel-forward" aria-hidden="true" data-i18n="touchForward">▲ Gas</span>
+        <span class="touch-wheel-reverse" aria-hidden="true" data-i18n="touchReverse">Achteruit ▼</span>
       </div>
-      <span id="touch-wheel-help" class="visually-hidden">Houd het stuur vast. Beweeg je vinger naar links of rechts om te sturen, naar boven om gas te geven en naar beneden om te remmen en achteruit te rijden.</span>
+      <span id="touch-wheel-help" class="visually-hidden" data-i18n="touchWheelHelp">Houd het stuur vast. Beweeg je vinger naar links of rechts om te sturen, naar boven om gas te geven en naar beneden om te remmen en achteruit te rijden.</span>
       <div class="touch-actions">
-        <button id="touch-brake" aria-label="Rem (Alt)" title="Rem — dezelfde handrem als Alt">
-          <img src="assets/touch/brake-pedal.svg" alt="" draggable="false"><span aria-hidden="true">Rem</span>
+        <button id="touch-brake" aria-label="Rem (Alt)" title="Rem — dezelfde handrem als Alt" data-i18n-aria-label="touchBrakeLabel" data-i18n-title="touchBrakeTitle">
+          <img src="assets/touch/brake-pedal.svg" alt="" draggable="false"><span aria-hidden="true" data-i18n="touchBrake">Rem</span>
         </button>
-        <button id="touch-bonus" aria-label="Gebruik bonus (Ctrl)" title="Gebruik bonus">
-          <img src="assets/touch/bonus.png" alt="" draggable="false"><span aria-hidden="true">Bonus</span>
+        <button id="touch-bonus" aria-label="Gebruik bonus (Ctrl)" title="Gebruik bonus" data-i18n-aria-label="touchBonusLabel" data-i18n-title="touchBonusTitle">
+          <img src="assets/touch/bonus.png" alt="" draggable="false"><span aria-hidden="true" data-i18n="touchBonus">Bonus</span>
         </button>
       </div>
-      <button id="touch-stop" aria-label="Stoppen (Esc)"><span>Stoppen</span></button>
+      <button id="touch-stop" aria-label="Stoppen (Esc)" data-i18n-aria-label="touchStopLabel"><span data-i18n="quit">Stoppen</span></button>
     </div>
     <div id="message" role="status" hidden></div>
     <!-- recomp: a browser the race cannot run in (source/web/support.js, main.js showUnsupported) -->
     <div id="unsupported" role="alert" hidden></div>
   </main>
-  <script type="module" src="source/main.js"></script>
+  <script type="module" src="source/chooser.js"></script>
 </body>
 </html>

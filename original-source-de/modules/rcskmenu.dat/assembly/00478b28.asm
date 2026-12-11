@@ -1,0 +1,4 @@
+; 00478b28 TfrmAdventBrief_btnBackClick
+00478b28	c680d402000002	MOV byte ptr [EAX + 0x2d4],0x2
+00478b2f	e8d4c7fcff	CALL 0x00445308
+00478b34	c3	RET

@@ -1,0 +1,7 @@
+; 0046b838 TfrmOptions_sldEffectVolumeChange
+0046b838	8b90f8020000	MOV EDX,dword ptr [EAX + 0x2f8]
+0046b83e	8b9204020000	MOV EDX,dword ptr [EDX + 0x204]
+0046b844	89906c030000	MOV dword ptr [EAX + 0x36c],EDX
+0046b84a	b012	MOV AL,0x12
+0046b84c	e863fefeff	CALL 0x0045b6b4
+0046b851	c3	RET

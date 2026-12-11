@@ -1,0 +1,5 @@
+; 004781d8 TfrmLandInfo_imgPhoto2Click
+004781d8	0fb68028030000	MOVZX EAX,byte ptr [EAX + 0x328]
+004781df	8a04858dc54700	MOV AL,byte ptr [EAX*0x4 + 0x47c58d]
+004781e6	e8c934feff	CALL 0x0045b6b4
+004781eb	c3	RET

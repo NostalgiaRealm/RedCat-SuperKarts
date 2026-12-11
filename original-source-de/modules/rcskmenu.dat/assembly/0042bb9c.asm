@@ -1,0 +1,23 @@
+; 0042bb9c FUN_0042bb9c
+0042bb9c	55	PUSH EBP
+0042bb9d	8bec	MOV EBP,ESP
+0042bb9f	51	PUSH ECX
+0042bba0	53	PUSH EBX
+0042bba1	884dff	MOV byte ptr [EBP + -0x1],CL
+0042bba4	6683b8ba00000000	CMP word ptr [EAX + 0xba],0x0
+0042bbac	741e	JZ 0x0042bbcc
+0042bbae	8a4dff	MOV CL,byte ptr [EBP + -0x1]
+0042bbb1	51	PUSH ECX
+0042bbb2	8b4d0c	MOV ECX,dword ptr [EBP + 0xc]
+0042bbb5	51	PUSH ECX
+0042bbb6	8b4d08	MOV ECX,dword ptr [EBP + 0x8]
+0042bbb9	51	PUSH ECX
+0042bbba	8bd8	MOV EBX,EAX
+0042bbbc	8bca	MOV ECX,EDX
+0042bbbe	8bd0	MOV EDX,EAX
+0042bbc0	8b83bc000000	MOV EAX,dword ptr [EBX + 0xbc]
+0042bbc6	ff93b8000000	CALL dword ptr [EBX + 0xb8]
+0042bbcc	5b	POP EBX
+0042bbcd	59	POP ECX
+0042bbce	5d	POP EBP
+0042bbcf	c20800	RET 0x8

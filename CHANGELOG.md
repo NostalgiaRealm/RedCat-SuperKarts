@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.1.0 — 2026-12-11
+
+**The German edition, and a language chooser.** Saves and settings carry over. See the
+[2.1.0 release notes](docs/releases/2.1.0.md).
+
+### Added
+
+- **Deutsch:** the German edition of the game (RCKARTDE, v 1.0.0.8) beside the Dutch one. It runs the same recompiled
+  race (the race program is byte for byte the same on both discs) with the German disc's race files (voices, HUD texts,
+  track data) and the German menu: art, voices, movies, help, texts, forms, and its own briefing and picture tables, so
+  the adventure starts in Germany. The German menu program was decompiled and compared with the Dutch one
+  (`original-source-de/menu-differences.md`).
+- **Language chooser** when the game starts, as in Alex Builds His Farm: Nederlands or Deutsch, remembered for next
+  time (the browser's language decides the first time), with a 文 / A button in the menus to come back to it. Keyboard,
+  touch and pad.
+- The port's own texts (settings, touch controls, notices) in German too (`source/locale.js`).
+- Each language keeps its own Adventure profiles, highscores, records and unlocks; settings are shared.
+
 ## 2.0.3 — 2026-11-26
 
 A clearer look back, and every intentional difference from the original listed in the README. Saves and settings are

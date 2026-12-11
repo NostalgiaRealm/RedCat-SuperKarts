@@ -1,0 +1,4 @@
+; 004741ac TfrmSelectChar_btnBackClick
+004741ac	c680d402000005	MOV byte ptr [EAX + 0x2d4],0x5
+004741b3	e85011fdff	CALL 0x00445308
+004741b8	c3	RET

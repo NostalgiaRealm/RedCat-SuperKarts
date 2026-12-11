@@ -1,0 +1,111 @@
+; 0043bec8 FUN_0043bec8
+0043bec8	55	PUSH EBP
+0043bec9	8bec	MOV EBP,ESP
+0043becb	83c4f8	ADD ESP,-0x8
+0043bece	53	PUSH EBX
+0043becf	56	PUSH ESI
+0043bed0	57	PUSH EDI
+0043bed1	8bf2	MOV ESI,EDX
+0043bed3	8bd8	MOV EBX,EAX
+0043bed5	c645ff01	MOV byte ptr [EBP + -0x1],0x1
+0043bed9	8b03	MOV EAX,dword ptr [EBX]
+0043bedb	8b4058	MOV EAX,dword ptr [EAX + 0x58]
+0043bede	8945f8	MOV dword ptr [EBP + -0x8],EAX
+0043bee1	837df800	CMP dword ptr [EBP + -0x8],0x0
+0043bee5	7413	JZ 0x0043befa
+0043bee7	8b4508	MOV EAX,dword ptr [EBP + 0x8]
+0043beea	50	PUSH EAX
+0043beeb	8d5601	LEA EDX,[ESI + 0x1]
+0043beee	8d45f8	LEA EAX,[EBP + -0x8]
+0043bef1	e8d2ffffff	CALL 0x0043bec8
+0043bef6	59	POP ECX
+0043bef7	8845ff	MOV byte ptr [EBP + -0x1],AL
+0043befa	8a45ff	MOV AL,byte ptr [EBP + -0x1]
+0043befd	84c0	TEST AL,AL
+0043beff	0f840a010000	JZ 0x0043c00f
+0043bf05	2c03	SUB AL,0x3
+0043bf07	0f8402010000	JZ 0x0043c00f
+0043bf0d	807dff02	CMP byte ptr [EBP + -0x1],0x2
+0043bf11	7576	JNZ 0x0043bf89
+0043bf13	8b4508	MOV EAX,dword ptr [EBP + 0x8]
+0043bf16	8378fc00	CMP dword ptr [EAX + -0x4],0x0
+0043bf1a	7413	JZ 0x0043bf2f
+0043bf1c	8b4508	MOV EAX,dword ptr [EBP + 0x8]
+0043bf1f	8b40fc	MOV EAX,dword ptr [EAX + -0x4]
+0043bf22	668b4054	MOV AX,word ptr [EAX + 0x54]
+0043bf26	8b5508	MOV EDX,dword ptr [EBP + 0x8]
+0043bf29	663b42fa	CMP AX,word ptr [EDX + -0x6]
+0043bf2d	742c	JZ 0x0043bf5b
+0043bf2f	8b4508	MOV EAX,dword ptr [EBP + 0x8]
+0043bf32	0fb750fa	MOVZX EDX,word ptr [EAX + -0x6]
+0043bf36	8b4508	MOV EAX,dword ptr [EBP + 0x8]
+0043bf39	8b40f4	MOV EAX,dword ptr [EAX + -0xc]
+0043bf3c	b102	MOV CL,0x2
+0043bf3e	e831feffff	CALL 0x0043bd74
+0043bf43	8b5508	MOV EDX,dword ptr [EBP + 0x8]
+0043bf46	8942fc	MOV dword ptr [EDX + -0x4],EAX
+0043bf49	8b4508	MOV EAX,dword ptr [EBP + 0x8]
+0043bf4c	8378fc00	CMP dword ptr [EAX + -0x4],0x0
+0043bf50	7509	JNZ 0x0043bf5b
+0043bf52	c645ff03	MOV byte ptr [EBP + -0x1],0x3
+0043bf56	e9b4000000	JMP 0x0043c00f
+0043bf5b	8b4508	MOV EAX,dword ptr [EBP + 0x8]
+0043bf5e	8b40fc	MOV EAX,dword ptr [EAX + -0x4]
+0043bf61	8bd6	MOV EDX,ESI
+0043bf63	e850ffffff	CALL 0x0043beb8
+0043bf68	8903	MOV dword ptr [EBX],EAX
+0043bf6a	833b00	CMP dword ptr [EBX],0x0
+0043bf6d	0f849c000000	JZ 0x0043c00f
+0043bf73	8b03	MOV EAX,dword ptr [EBX]
+0043bf75	8b4058	MOV EAX,dword ptr [EAX + 0x58]
+0043bf78	3b45f8	CMP EAX,dword ptr [EBP + -0x8]
+0043bf7b	0f858e000000	JNZ 0x0043c00f
+0043bf81	85f6	TEST ESI,ESI
+0043bf83	7504	JNZ 0x0043bf89
+0043bf85	c645ff01	MOV byte ptr [EBP + -0x1],0x1
+0043bf89	8b03	MOV EAX,dword ptr [EBX]
+0043bf8b	80782d00	CMP byte ptr [EAX + 0x2d],0x0
+0043bf8f	747a	JZ 0x0043c00b
+0043bf91	33c0	XOR EAX,EAX
+0043bf93	55	PUSH EBP
+0043bf94	68edbf4300	PUSH 0x43bfed
+0043bf99	64ff30	PUSH dword ptr FS:[EAX]
+0043bf9c	648920	MOV dword ptr FS:[EAX],ESP
+0043bf9f	8b4508	MOV EAX,dword ptr [EBP + 0x8]
+0043bfa2	8b40f4	MOV EAX,dword ptr [EAX + -0xc]
+0043bfa5	f6402010	TEST byte ptr [EAX + 0x20],0x10
+0043bfa9	7507	JNZ 0x0043bfb2
+0043bfab	8b03	MOV EAX,dword ptr [EBX]
+0043bfad	e826efffff	CALL 0x0043aed8
+0043bfb2	8b03	MOV EAX,dword ptr [EBX]
+0043bfb4	8b10	MOV EDX,dword ptr [EAX]
+0043bfb6	ff5240	CALL dword ptr [EDX + 0x40]
+0043bfb9	8b4508	MOV EAX,dword ptr [EBP + 0x8]
+0043bfbc	8378fc00	CMP dword ptr [EAX + -0x4],0x0
+0043bfc0	741d	JZ 0x0043bfdf
+0043bfc2	8b03	MOV EAX,dword ptr [EBX]
+0043bfc4	8b5508	MOV EDX,dword ptr [EBP + 0x8]
+0043bfc7	3b42fc	CMP EAX,dword ptr [EDX + -0x4]
+0043bfca	7417	JZ 0x0043bfe3
+0043bfcc	8b4508	MOV EAX,dword ptr [EBP + 0x8]
+0043bfcf	8b40fc	MOV EAX,dword ptr [EAX + -0x4]
+0043bfd2	668b4054	MOV AX,word ptr [EAX + 0x54]
+0043bfd6	8b5508	MOV EDX,dword ptr [EBP + 0x8]
+0043bfd9	663b42fa	CMP AX,word ptr [EDX + -0x6]
+0043bfdd	7404	JZ 0x0043bfe3
+0043bfdf	c645ff02	MOV byte ptr [EBP + -0x1],0x2
+0043bfe3	33c0	XOR EAX,EAX
+0043bfe5	5a	POP EDX
+0043bfe6	59	POP ECX
+0043bfe7	59	POP ECX
+0043bfe8	648910	MOV dword ptr FS:[EAX],EDX
+0043bfeb	eb22	JMP 0x0043c00f
+0043c00b	c645ff00	MOV byte ptr [EBP + -0x1],0x0
+0043c00f	8a45ff	MOV AL,byte ptr [EBP + -0x1]
+0043c012	5f	POP EDI
+0043c013	5e	POP ESI
+0043c014	5b	POP EBX
+0043c015	59	POP ECX
+0043c016	59	POP ECX
+0043c017	5d	POP EBP
+0043c018	c3	RET

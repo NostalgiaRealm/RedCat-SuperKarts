@@ -1,0 +1,3 @@
+; 0045cf08 FUN_0045cf08
+0045cf08	8a4006	MOV AL,byte ptr [EAX + 0x6]
+0045cf0b	c3	RET

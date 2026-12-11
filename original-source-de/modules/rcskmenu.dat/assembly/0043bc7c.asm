@@ -1,0 +1,4 @@
+; 0043bc7c FUN_0043bc7c
+0043bc7c	8b4028	MOV EAX,dword ptr [EAX + 0x28]
+0043bc7f	e82cd4ffff	CALL 0x004390b0
+0043bc84	c3	RET

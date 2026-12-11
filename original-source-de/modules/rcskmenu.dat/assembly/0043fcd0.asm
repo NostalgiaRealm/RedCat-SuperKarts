@@ -1,0 +1,16 @@
+; 0043fcd0 FUN_0043fcd0
+0043fcd0	55	PUSH EBP
+0043fcd1	8bec	MOV EBP,ESP
+0043fcd3	53	PUSH EBX
+0043fcd4	8b450c	MOV EAX,dword ptr [EBP + 0xc]
+0043fcd7	83caff	OR EDX,0xffffffff
+0043fcda	8bc8	MOV ECX,EAX
+0043fcdc	8b19	MOV EBX,dword ptr [ECX]
+0043fcde	3b5d08	CMP EBX,dword ptr [EBP + 0x8]
+0043fce1	7506	JNZ 0x0043fce9
+0043fce3	33d2	XOR EDX,EDX
+0043fce5	c6410401	MOV byte ptr [ECX + 0x4],0x1
+0043fce9	8bc2	MOV EAX,EDX
+0043fceb	5b	POP EBX
+0043fcec	5d	POP EBP
+0043fced	c20800	RET 0x8

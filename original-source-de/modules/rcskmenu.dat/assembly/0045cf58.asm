@@ -1,0 +1,3 @@
+; 0045cf58 FUN_0045cf58
+0045cf58	89503c	MOV dword ptr [EAX + 0x3c],EDX
+0045cf5b	c3	RET

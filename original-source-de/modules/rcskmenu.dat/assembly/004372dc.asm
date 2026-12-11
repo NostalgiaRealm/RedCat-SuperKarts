@@ -1,0 +1,3 @@
+; 004372dc FUN_004372dc
+004372dc	ff4050	INC dword ptr [EAX + 0x50]
+004372df	c3	RET

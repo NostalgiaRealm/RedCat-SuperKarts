@@ -1,0 +1,4 @@
+; 00417bb8 FUN_00417bb8
+00417bb8	8b4010	MOV EAX,dword ptr [EAX + 0x10]
+00417bbb	8b4014	MOV EAX,dword ptr [EAX + 0x14]
+00417bbe	c3	RET

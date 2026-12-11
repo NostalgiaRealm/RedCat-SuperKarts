@@ -1,0 +1,3 @@
+; 004764a8 TfrmAdventureMain_btnNewPlayerClick
+004764a8	e8d7000000	CALL 0x00476584
+004764ad	c3	RET

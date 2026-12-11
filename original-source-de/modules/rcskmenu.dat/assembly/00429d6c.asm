@@ -1,0 +1,3 @@
+; 00429d6c FUN_00429d6c
+00429d6c	88504d	MOV byte ptr [EAX + 0x4d],DL
+00429d6f	c3	RET
