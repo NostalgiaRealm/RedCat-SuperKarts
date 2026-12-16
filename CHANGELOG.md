@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `.recomp.json`: what the project is, from which release and how far along, in the format of [recomp.fyi](https://recomp.fyi/spec), so lists such as recomp.board show it as the project describes itself.
+
 ## 2.1.0 — 2026-12-11
 
 **The German edition, and a language chooser.** Saves and settings carry over. See the

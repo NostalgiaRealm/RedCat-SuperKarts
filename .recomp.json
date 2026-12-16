@@ -1,0 +1,18 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "RedCat SuperKarts",
+  "wikidata": "Q124007647",
+  "system": "PC (Windows)",
+  "type": "recomp",
+  "original": [
+    { "region": "Netherlands", "revision": "1.0.0.17", "sha1": "cd4b5e209a539b41ddfd5ca1e96a3b360a6b47bb" },
+    { "region": "Germany", "revision": "1.0.0.8", "sha1": "cd4b5e209a539b41ddfd5ca1e96a3b360a6b47bb" }
+  ],
+  "project": "RedCat SuperKarts, recompiled",
+  "status": "released",
+  "targets": ["Browser", "Windows", "Linux", "macOS"],
+  "approach": "rcskspel.dat, the race program, statically recompiled from x86 to WebAssembly at build time; Win32, DirectX 5 and DirectShow supplied by a JavaScript host, Direct3D drawn with WebGL 2 in a worker; the menus are the earlier hand-written reconstruction of the Delphi menu program; Electron for the desktop builds",
+  "maintainers": [{ "name": "NostalgiaRealm", "link": "https://github.com/NostalgiaRealm" }],
+  "mirrors": ["https://gitlab.com/Nostalgia_Realm/RedCat-SuperKarts"],
+  "notes": "The Dutch edition (KART disc, v 1.0.0.17) and the German one (RCKARTDE disc, v 1.0.0.8), chosen at start. rcskspel.dat is byte for byte the same on both discs; sha1 is that file, the one the recompiler is bound to. Each edition's race data, menu art and texts come from its own disc. The whole game plays from the menu to the results; checked in headless Chromium and Firefox and in the Linux desktop build, not yet on phones, in Safari or on Windows and macOS machines. Versions up to 1.0.3 were a hand-written JavaScript and Three.js reconstruction, kept on the javascript-port branch. The repository also holds a decompilation of the original modules (Ghidra output, not rebuildable source)."
+}
