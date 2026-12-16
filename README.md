@@ -1,5 +1,7 @@
 # RedCat SuperKarts, recompiled
 
+**Full functional parity testing against the original has not been run.** This port is not 100% checked. Earlier checks covered parts of the game only.
+
 **Version 2.1.0** · [Changelog](CHANGELOG.md) · [Release notes](docs/releases/2.1.0.md) ·
 [Play in the browser](https://games.nostalgiarealm.com/redcatsuperkarts/) ·
 [GitHub downloads](https://github.com/NostalgiaRealm/RedCat-SuperKarts/releases/tag/v2.1.0) ·
