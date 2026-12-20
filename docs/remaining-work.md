@@ -1,5 +1,7 @@
 # Remaining work
 
+> **2026-12-20:** the full test matrix is no longer required. Testing follows [the shared testing rule](/home/rick/Documents/Work/Ports/preferences/functional-parity.md): shared-layer checks, one representative race played through with save and relaunch, a smoke test of the rest and the listed configurations. Untested matrix rows and coverage gaps below are not open work; known defects stay open and existing results stay as evidence.
+
 This is the maintained list of validation gaps and optional work. The initial
 22 October 2026 audit compared source, original-file research and retained
 records at published base `ef2d30b5ccdabc260fcc7a628688d51266216cf1`; it ran no
