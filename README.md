@@ -1,6 +1,6 @@
 # RedCat SuperKarts, recompiled
 
-**Full functional parity testing against the original has not been run.** This port is not 100% checked. Earlier checks covered parts of the game only.
+Tested (2.1.0): in headless Chromium, both editions from the menu to a finished race and back, a second race and an Adventure event, on the development server, the packaged site and the website; the Linux desktop build's launch check. Not every circuit, mode, difficulty or Adventure event was played; real phones, Safari and the Windows and macOS packages on their own systems were not tested. See [the release notes](docs/releases/2.1.0.md).
 
 **Version 2.1.0** · [Changelog](CHANGELOG.md) · [Release notes](docs/releases/2.1.0.md) ·
 [Play in the browser](https://games.nostalgiarealm.com/redcatsuperkarts/) ·
