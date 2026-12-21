@@ -29,6 +29,13 @@ const JS_ASSETS = process.env.SUPERKARTS_ASSETS || join(ROOT, '..', 'RedCat Supe
 // The German edition (tools/editions.mjs): its menu assets in public/assets-de, a path it does not have being the Dutch
 // one (public/assets-de/shared.json lists them; the package copies them), and its race files from the German CD copy
 // under the names of files.json (/data-de/; the CD spells them otherwise and splits them over data/ and data/game/).
+// The Dutch race files under /data/ as the package lays them out (tools/game-data.mjs raceFiles: the CD copy under the
+// installation's names; the installation's own race.ini was rewritten by the menu under Wine), so a file's size is the
+// one files.json gives (source/web/game-files.js checks it). The German edition's <archive>.delta (its own bytes,
+// tools/share-editions.mjs) comes from work/editions/de/, or in a clone without it from game-data/de/.
+let DUTCH = null;
+try { DUTCH = new Map(raceFiles({ data: DATA }).files.map((f) => [f.name.toLowerCase(), f])); } catch (e) { console.log('race files: ' + e.message); }
+const DELTA = [join(ROOT, 'work', 'editions', 'de'), join(ROOT, 'game-data', 'de')].find((d) => existsSync(join(d, 'rcs.img.delta'))) || join(ROOT, 'work', 'editions', 'de');
 let GERMAN = null;
 try { GERMAN = new Map(raceFiles({ edition: 'de' }).files.map((f) => [f.name.toLowerCase(), f])); } catch (e) { console.log('no German edition: ' + e.message); }
 const ROUTES = [['/assets-de/', join(ROOT, 'public', 'assets-de')], ['/assets-de/', join(ROOT, 'public', 'assets')], ['/dev/', join(ROOT, 'source', 'dev')], ['/game/', join(ROOT, 'public', 'game')], ['/assets/', join(ROOT, 'public', 'assets')], ['/assets/', JS_ASSETS], ['/data/', DATA], ['/source/', join(ROOT, 'source')], ['/evidence/', join(ROOT, 'evidence')]];
@@ -53,9 +60,15 @@ createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   const path = decodeURIComponent(url.pathname);
   if (path === '/data/index.json') {
-    const files = readdirSync(DATA).filter((n) => statSync(join(DATA, n)).isFile()).map((n) => ({ name: n, size: statSync(join(DATA, n)).size }));
+    const files = DUTCH ? [...DUTCH.values()].map((f) => ({ name: f.name, size: f.size })) : readdirSync(DATA).filter((n) => statSync(join(DATA, n)).isFile()).map((n) => ({ name: n, size: statSync(join(DATA, n)).size }));
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
     res.end(JSON.stringify(files));
+    return;
+  }
+  // the package's list of each bundle's script files (tools/package.mjs): here the scripts are not bundled, none to fetch first
+  if (path === '/source/bundles.json') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' });
+    res.end('{}');
     return;
   }
   if (path === '/data-de/index.json' && GERMAN) {
@@ -63,7 +76,8 @@ createServer((req, res) => {
     res.end(JSON.stringify([...GERMAN.values()].map((f) => ({ name: f.name, size: f.size }))));
     return;
   }
-  const file = path.startsWith('/data-de/') ? GERMAN?.get(path.slice(9).toLowerCase())?.from : resolve(path);
+  const file = path.startsWith('/data-de/') ? (/\.delta$/i.test(path) ? normalize(join(DELTA, path.slice(9).replace(/[\\/]/g, ''))) : GERMAN?.get(path.slice(9).toLowerCase())?.from)
+    : path.startsWith('/data/') && DUTCH?.has(path.slice(6).toLowerCase()) ? DUTCH.get(path.slice(6).toLowerCase()).from : resolve(path);
   if (!file || !existsSync(file) || statSync(file).isDirectory()) { res.writeHead(404); res.end('not found'); return; }
   const size = statSync(file).size;
   const type = TYPES[extname(file).toLowerCase()] || 'application/octet-stream';

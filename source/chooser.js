@@ -8,6 +8,7 @@
 import { EDITIONS, useEdition, retargetStyles } from './edition.js';
 // the port's own texts on the page (touch controls, movie buttons) in the chosen edition's language
 import { localizePage } from './locale.js';
+import { preloadScripts } from './web/fetch-gate.js';
 
 const $ = (id) => document.getElementById(id);
 const TEXT = {
@@ -45,6 +46,9 @@ async function start() {
   retargetStyles();
   localizePage();
   $('app').hidden = false;
+  // the menu's script files through the fetch gate first: a busy server's refusal of an import is not retried
+  // (fetch-gate.js preloadScripts; a package lists them in bundles.json)
+  await preloadScripts(new URL('.', import.meta.url), ['main.js']).catch((e) => console.warn(e));
   await import('./main.js');
   watchSwitch();
 }

@@ -19,6 +19,16 @@ try{
   mkdirSync(profile,{recursive:true});app.setPath('userData',profile);app.setPath('sessionData',profile);
 }catch(error){console.error(error.message);app.exit(1);}
 
+// Under Wine (which sets WINELOADER and WINECONFIGDIR; docs/functional-parity.md W3): Chromium's default ANGLE
+// backend (D3D11 through Wine) gives no WebGL, so the menu said the races cannot start. ANGLE's Vulkan backend ran
+// the race on the real GPU in the Wine test (Wine 11.23, radv); where there is no Vulkan, SwiftShader is allowed.
+// Native Windows keeps its defaults.
+const wine=process.platform==='win32'&&!!process.env.WINELOADER&&!!process.env.WINECONFIGDIR;
+if(wine){
+  app.commandLine.appendSwitch('use-angle','vulkan');
+  app.commandLine.appendSwitch('enable-unsafe-swiftshader');
+}
+
 let mainWindow,runtimePaths;
 const startURL=launchURL(process.argv);
 function createWindow(paths){

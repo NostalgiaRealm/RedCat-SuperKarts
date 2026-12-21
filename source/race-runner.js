@@ -19,8 +19,17 @@
 //   runner.preload()                   // optional: fetch the module and the files now, so the first race starts sooner
 //   runner.flying, runner.waiting      // free flight is on (settings.freeFlight, source/host/free-flight.js); the game
 //                                      // waits in a loop of its own (its pause, its quit requester)
-//   runner.menu(on)                    // the menu's settings over a running race (the flight panel's Instellingen): the
-//                                      // race is held (game thread, sound, input, touch, FPS) until menu(false)
+//   runner.menu(on)                    // the menu's settings over a running race (the flight panel's Instellingen, the
+//                                      // cogwheel): the race is held (game thread, sound, input, touch, FPS) until menu(false)
+//   runner.on('gear', fn)              // F9 during a race: the menu hides or shows its cogwheel (once per press; the key
+//                                      // never reaches the game, whose code reads no F9)
+//   runner.on('settings', fn)          // three fingers on the picture, or the pad's Y in the game's pause: the cogwheel's
+//                                      // settings without keyboard or mouse (shown again if F9 hid it)
+//   runner.on('fallback', fn)          // { failed: { width, height, samples }, restored }: the GPU could not make buffers
+//                                      // that large; restored (or null) holds the drawing settings that work again
+//   runner.renderSize                  // { width, height, samples } the renderer draws at now
+//   runner.on('busy', fn)              // fn(ms): a download of the race waits for a server that refused it (429, 503;
+//                                      // source/web/fetch-gate.js, shared with the page's)
 // For the development page and checks: runner.on(type, fn) ('stats', 'rstats', 'status', 'loaded', 'fps', 'reset',
 // 'log', 'messagebox'), runner.inputState(), runner.audioState(), runner.lastLoad, runner.lastFiles (the game files at the
 // last race's end: reads it waited for, all fetched; source/web/game-files.js stats), runner.lastRaceIni; start() also
@@ -56,6 +65,8 @@
 // pause keeps them) until the game leaves the loop it waits in; the FPS counter shows only while the race runs (not
 // while the game waits in its pause or requester, as the JS port shows it in its modes race and viewer only).
 import { CTRL, IN, CTRL_WAITING, OPT, HOLD } from './web/shared.js';
+import { share } from './web/fetch-gate.js';
+import { drawsOnPage } from './web/support.js';
 import { SharedInput } from './input/shared-input.js';
 import { Gamepads } from './input/gamepad.js';
 import { TouchControls } from './input/touch.js';
@@ -94,7 +105,7 @@ export const autoPixelBudget = () => (globalThis.matchMedia?.('(pointer: coarse)
 /**
  * The drawing size, as the JS reconstruction's renderDimensions: width and height in CSS pixels; resolution 'auto'
  * (CSS pixels times the device pixel ratio, at most autoPixels), 'native' (every device pixel) or a preset 'WxH'
- * (the largest rectangle of the viewport's shape inside it; any WxH is taken); renderScale 25..200 percent;
+ * (the largest rectangle of the viewport's shape inside it; any WxH is taken); renderScale 25..500 percent;
  * maxSize the GPU's limit (limited: the scale was cut to fit it).
  */
 export function renderDimensions({ width, height, dpr = 1, resolution = 'auto', renderScale = 100, maxSize = 16384, autoPixels = Infinity }) {
@@ -110,10 +121,14 @@ export function renderDimensions({ width, height, dpr = 1, resolution = 'auto', 
     const fit = Math.min(preset[0] / width, preset[1] / height);
     baseWidth = Math.max(1, Math.round(width * fit)); baseHeight = Math.max(1, Math.round(height * fit));
   }
-  const scale = bounded(renderScale, 25, 200, 100) / 100;
+  const scale = bounded(renderScale, 25, 500, 100) / 100;
   const factor = Math.min(scale, maxSize / baseWidth, maxSize / baseHeight);
   return { baseWidth, baseHeight, width: Math.max(1, Math.round(baseWidth * factor)), height: Math.max(1, Math.round(baseHeight * factor)), scale: factor, limited: factor < scale };
 }
+
+/** The settings that set the drawing size and MSAA (the fallback after a refused size compares and restores these). */
+const renderChoice = (s) => ({ resolution: s.resolution || 'auto', renderScale: s.renderScale ?? 100, msaaEnabled: s.msaaEnabled === true, msaaSamples: s.msaaSamples ?? 4 });
+const sameChoice = (a, b) => a.resolution === b.resolution && a.renderScale === b.renderScale && a.msaaEnabled === b.msaaEnabled && (!a.msaaEnabled || a.msaaSamples === b.msaaSamples);
 
 /** The virtual keys bound to the six actions (race-handoff.js bindingsToVk or codeToVk; else the defaults). */
 export function boundKeys(settings) {
@@ -131,6 +146,26 @@ export function boundKeys(settings) {
   return keys;
 }
 
+/**
+ * The render thread on the page (source/web/render-worker.js startRenderThread with a page scope), for a browser that
+ * gives WebGL 2 to the page but not to an OffscreenCanvas. It looks like the render worker to the runner: postMessage
+ * in, onmessage out (a task later, as from a worker), and messages sent before the module is loaded wait.
+ */
+class PageRenderThread {
+  constructor() {
+    this.onmessage = null; this.onerror = null; this.waiting = [];
+    this.scope = { postMessage: (data) => setTimeout(() => this.onmessage?.({ data }), 0), onmessage: null,
+      requestAnimationFrame: (fn) => requestAnimationFrame(fn) };
+    import('./web/render-worker.js').then((m) => {
+      m.startRenderThread(this.scope);
+      const waiting = this.waiting; this.waiting = null;
+      for (const data of waiting) this.scope.onmessage({ data });
+    }, (e) => this.onerror?.(e));
+  }
+  postMessage(data) { if (this.waiting) this.waiting.push(data); else this.scope.onmessage({ data }); }
+  terminate() {}
+}
+
 export class RaceRunner {
   /**
    * canvas: the page's <canvas id="game"> (hidden outside races; taken by the render worker once);
@@ -141,7 +176,7 @@ export class RaceRunner {
    * cheats: the original's debug and cheat keys answer (OPT.CHEATS, source/host/safeguards.js): the development page
    * unless ?nocheats, the menu only with ?cheats; runner.cheats can change it, applySettings() passes it on.
    */
-  constructor({ canvas, touchRoot = null, fpsElement = null, settings = null, baseUrl = null, urls = null, dev = {}, cheats = false } = {}) {
+  constructor({ canvas, touchRoot = null, fpsElement = null, settings = null, baseUrl = null, urls = null, dev = {}, cheats = false, bot = false } = {}) {
     this.canvas = canvas;
     this.touchRoot = touchRoot;
     this.fpsElement = fpsElement;
@@ -153,6 +188,9 @@ export class RaceRunner {
     this.listeners = new Map();
     this.settings = settings || {};
     this.cheats = cheats === true;
+    // a check's test driver (?bot=keys): the worker posts the keys it would hold; window.__botWant has them for the check
+    this.bot = bot === true;
+    this.botWant = [];
     this.size = null;
     this.maxSize = 8192;
     this.supportedSamples = null;
@@ -187,7 +225,7 @@ export class RaceRunner {
     this.keys = boundKeys(this.settings);
     // the quit requester's focus for the pad and the keyboard (as the JS port's focused ja/nee buttons)
     this.requesterFocus = new RequesterFocus(this.shared);
-    this.pads = new Gamepads(this.shared, gameState, { deadzone: bounded(this.settings.deadzone, 0, 0.5, 0.18), keys: this.keys, onLost: () => this.focusPause('pad'), focus: this.requesterFocus });
+    this.pads = new Gamepads(this.shared, gameState, { deadzone: bounded(this.settings.deadzone, 0, 0.5, 0.18), keys: this.keys, onLost: () => this.focusPause('pad'), focus: this.requesterFocus, onSettings: () => this.emit('settings') });
     this.touch = touchRoot ? new TouchControls(touchRoot, this.shared, gameState, { keys: this.keys }) : null;
     if (this.touch) this.touch.hide();
     this.sound = createAudioSink();
@@ -199,15 +237,18 @@ export class RaceRunner {
 
     // the workers: one of each per page
     const channel = new MessageChannel();
-    this.renderWorker = new Worker(new URL('./web/render-worker.js', import.meta.url), { type: 'module' });
+    // where the browser has WebGL 2 only on the page, not on an OffscreenCanvas (source/web/support.js drawsOnPage),
+    // the render thread's code draws on the page's own canvas (PageRenderThread); the messages stay the same
+    this.drawsOnPage = drawsOnPage();
+    this.renderWorker = this.drawsOnPage ? new PageRenderThread() : new Worker(new URL('./web/render-worker.js', import.meta.url), { type: 'module' });
     this.renderWorker.onmessage = (e) => this.onRender(e.data);
     this.renderWorker.onerror = (e) => this.emit('log', 'render worker: ' + (e.message || e));
     const size = this.drawingSize();
     this.size = size;
     Atomics.store(ctrl, CTRL.ASPECT, Math.round(size.width / size.height * 1e6));
-    const offscreen = canvas.transferControlToOffscreen();
-    this.renderWorker.postMessage({ t: 'init', canvas: offscreen, width: size.width, height: size.height, samples: this.samples(), ctrl: ctrl.buffer, port: channel.port2,
-      debug: (dev && dev.debug) || {}, smooth: !dev || dev.smooth !== false, frameCap: this.coarse, fps: this.settings.showFps === true }, [offscreen, channel.port2]);
+    const surface = this.drawsOnPage ? canvas : canvas.transferControlToOffscreen();
+    this.renderWorker.postMessage({ t: 'init', canvas: surface, width: size.width, height: size.height, samples: this.samples(), ctrl: ctrl.buffer, port: channel.port2,
+      debug: (dev && dev.debug) || {}, smooth: !dev || dev.smooth !== false, frameCap: this.coarse, fps: this.settings.showFps === true }, this.drawsOnPage ? [] : [surface, channel.port2]);
     this.gameWorker = new Worker(new URL('./web/worker.js', import.meta.url), { type: 'module' });
     this.gameWorker.onmessage = (e) => this.onGame(e.data);
     // a game worker that fails outside a race (its module did not load) fails every race after it
@@ -216,7 +257,7 @@ export class RaceRunner {
       const error = 'game worker: ' + (e.message || 'failed to load');
       if (this.pending) this.finish({ error }); else this.workerError = error;
     };
-    this.gameWorker.postMessage({ t: 'init', ctrl: ctrl.buffer, input: input.buffer, port: channel.port1,
+    this.gameWorker.postMessage({ t: 'init', ctrl: ctrl.buffer, input: input.buffer, port: channel.port1, gate: share(),
       // game/ (the module and its lists) beside source/, data/ (the original files) beside the page: in a package these
       // are app/<revision>/game/ and the site's data/ (tools/package.mjs), on the development server /game/ and /data/
       baseUrl: baseUrl || new URL('..', import.meta.url).href, urls: { data: new URL('data/', document.baseURI).href, ...(urls || {}) } }, [channel.port1]);
@@ -266,6 +307,7 @@ export class RaceRunner {
     Atomics.store(this.ctrl, CTRL.FLIGHT, s.freeFlight === true ? 1 : 0);
     // the debug and cheat keys (not a menu setting: the JS reconstruction has none); only this bit of CTRL.OPTIONS
     if (this.cheats) Atomics.or(this.ctrl, CTRL.OPTIONS, OPT.CHEATS); else Atomics.and(this.ctrl, CTRL.OPTIONS, ~OPT.CHEATS);
+    if (this.bot) Atomics.or(this.ctrl, CTRL.OPTIONS, OPT.BOT); else Atomics.and(this.ctrl, CTRL.OPTIONS, ~OPT.BOT);
     // Schaduwen op het wegdek and Motorlicht volgt de kart, on unless switched off (the JS reconstruction's
     // settings.js:12), at race start and live after OK (source/host/shadows.js reads them before every pass)
     const visuals = (s.surfaceShadows !== false ? OPT.SURFACE_SHADOWS : 0) | (s.smoothEngineLights !== false ? OPT.SMOOTH_ENGINE_LIGHTS : 0);
@@ -301,7 +343,9 @@ export class RaceRunner {
     if (force || !last || last.width !== size.width || last.height !== size.height || this.lastSamples !== samples) {
       this.lastSamples = samples;
       Atomics.store(this.ctrl, CTRL.ASPECT, Math.round(size.width / size.height * 1e6));
-      this.renderWorker.postMessage({ t: 'resize', width: size.width, height: size.height, samples });
+      const id = this.resizeId = (this.resizeId || 0) + 1;
+      this.asked = { id, render: renderChoice(this.settings) };
+      this.renderWorker.postMessage({ t: 'resize', width: size.width, height: size.height, samples, id });
     }
     if (this.active) this.hudShape();
     return size;
@@ -569,6 +613,9 @@ export class RaceRunner {
     // the key that ended a focus hold does not reach the game, up to its release (focusPause)
     const swallowed = new Set();
     const key = (e, down) => {
+      // F9: the port's key for the cogwheel (AGENTS.md), once per press and never the game's (0x78 is none of its keys:
+      // source/host/safeguards.js lists the ones it reads)
+      if (e.code === 'F9') { e.preventDefault(); if (down && !e.repeat) this.emit('gear'); return; }
       if (this.menuHeld) return;          // the menu's keys (menu(true)); everything was let go there
       if (down && this.focusHeld && !e.repeat && !BROWSER_KEYS.has(e.code)) { e.preventDefault(); swallowed.add(e.code); this.endFocusHeld(); return; }
       if (swallowed.has(e.code)) { if (!down) swallowed.delete(e.code); e.preventDefault(); return; }
@@ -608,6 +655,12 @@ export class RaceRunner {
     addEventListener('keydown', (e) => { unlock(); key(e, true); }, opts);
     addEventListener('keyup', (e) => key(e, false), opts);
     addEventListener('pointerdown', unlock, opts);
+    // three fingers at once on the picture (not on the touch controls): the cogwheel's settings without a keyboard
+    addEventListener('touchstart', (e) => {
+      if (this.menuHeld) return;
+      const free = [...e.touches].filter((t) => !t.target?.closest?.('#touch-controls, #race-settings, #flight-controls'));
+      if (free.length >= 3) { e.preventDefault(); this.emit('settings'); }
+    }, { capture: true, passive: false, signal: abort.signal });
     addEventListener('blur', () => this.focusPause('blur'), opts);
     addEventListener('gamepaddisconnected', () => this.pads.poll(), opts);
     document.addEventListener('visibilitychange', () => {
@@ -737,6 +790,9 @@ export class RaceRunner {
     const p = this.pending;
     if (d.t === 'audio') { if (p && d.race === undefined) this.sound.handle(d.list); return; }
     if (d.t === 'log') { this.emit('log', d.s); return; }
+    if (d.t === 'busy') { this.emit('busy', d.ms); return; }
+    if (d.t === 'bot') { this.botWant = d.keys; if (typeof window !== 'undefined') { window.__botWant = d.keys; window.__botPlace = { place: d.place, laps: d.laps }; } return; }
+    if (d.t === 'kept') { const k = this.keptWaiters || []; this.keptWaiters = []; for (const fn of k) fn(d.spans); return; }
     if (d.race !== undefined && (!p || d.race !== p.race)) return;     // a message of an earlier race
     if (d.t === 'progress') {
       const percent = d.stage === 'files' ? Math.round(d.percent * 0.9) : 90 + Math.round(d.percent * 0.1);
@@ -759,9 +815,21 @@ export class RaceRunner {
 
   onRender(d) {
     if (d.t === 'ready' || d.t === 'resized') {
+      // Out of GPU memory (render-worker.js fit): the drawing settings that worked last (or the defaults) come back,
+      // the menu stores them and says so; else the asked ones are the last that worked.
+      if (d.failed) {
+        const bad = renderChoice(this.settings);
+        const defaults = { resolution: 'auto', renderScale: 100, msaaEnabled: false, msaaSamples: bad.msaaSamples };
+        const restored = this.lastGood && !sameChoice(this.lastGood, bad) ? this.lastGood : !sameChoice(defaults, bad) ? defaults : null;
+        this.fallback = { failed: d.failed, restored };
+        if (restored) { this.settings = { ...this.settings, ...restored }; this.lastGood = null; }
+        this.emit('fallback', this.fallback);
+        if (restored) this.resize(true);
+      } else if (d.t === 'ready' || (this.asked && d.id === this.asked.id)) this.lastGood = d.t === 'ready' ? renderChoice(this.settings) : this.asked.render;
       this.supportedSamples = d.supportedSamples;
       this.msaaStatus = { ...this.msaaStatus, actualSamples: d.samples, supportedSamples: [...d.supportedSamples] };
       this.renderSize = { width: d.width, height: d.height, samples: d.samples };
+      this.answered = d.t === 'ready' ? 0 : d.id;      // the last resize answered (checks wait for theirs)
       if (d.t === 'ready' && d.maxSize && d.maxSize !== this.maxSize) { this.maxSize = d.maxSize; if (this.active) this.resize(); }
     } else if (d.t === 'shown') {
       const p = this.pending;
@@ -787,6 +855,11 @@ export class RaceRunner {
       pedals: [IN.JOY_GAS, IN.JOY_BRAKE].map((k) => Atomics.load(input, k)), keys: { ...this.keys },
       held: Array.from({ length: 256 }, (_, vk) => vk).filter((vk) => Atomics.load(input, vk)), buttons: Atomics.load(input, IN.BUTTONS),
       mouse: [Atomics.load(input, IN.MOUSE_X), Atomics.load(input, IN.MOUSE_Y)], requesterFocus: this.requesterFocus.open ? this.requesterFocus.focus : null };
+  }
+
+  /** For checks: the game files the worker keeps, as runs with their SHA-256 (source/web/game-files.js keptDigest). */
+  keptDigest() {
+    return new Promise((resolve) => { (this.keptWaiters ||= []).push(resolve); this.gameWorker.postMessage({ t: 'kept' }); });
   }
 
   /** For checks: what sounds now (source/web/audio.js state). */

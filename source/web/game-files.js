@@ -8,8 +8,11 @@
 // The packed archives (rcs.img, 180 MB, rc.img; their indexes rcs.ind and rc.ind are ordinary files) are never fetched
 // whole: they are read by byte ranges (HTTP Range) in pages of `page` bytes (16 KB), and a page once fetched is kept.
 // Before a race the worker fetches what its lists name and it does not have yet: the files whole, the archives' pages
-// in runs (one request per run, neighbouring runs less than 64 KB apart taken together), six requests at a time, each
-// asked again twice when it fails (a refused or broken answer: a network blip, a 503). The INI files (35, 100 KB) come
+// in runs (one request per run, neighbouring runs less than 64 KB apart taken together), six requests at a time, through
+// the shared download gate (source/web/fetch-gate.js: a 429 or 503 makes every download of the page and this worker wait
+// together, Retry-After or 1, 2, 4 .. 30 s; 2.2.0), each answer checked before it is kept: a range must come as 206 with
+// its Content-Range and exactly its bytes, a whole file as 200 with the size files.json gives it, else it is asked again
+// (a host's error page is never game data). The INI files (35, 100 KB) come
 // along always: an INI read nobody foresaw would make the game wait. Anything else the race reads is fetched when it is
 // read, with the game thread waiting (a worker may make synchronous requests): a whole file, or the missing pages from
 // the one read on, 128 KB at least (the race reads 512 bytes and 4 KB at a time, onward; most sounds fit), and kept. The number of these
@@ -18,7 +21,12 @@
 // What a server must do for this: answer a Range request with 206 and exactly those bytes. One that answers 200 with the
 // whole file still works (the whole archive is then kept, as before 2026-11-25). It must not send a .gz copy for a Range
 // request (nginx gzip_static would answer one with bytes of the .gz): tools/package.mjs makes no .gz of the archives.
+// An edition that shares files with the Dutch one (2.2.0; tools/share-editions.mjs, game/de/share.json): a whole file
+// the Dutch copy equals is fetched from data/ (sharedUrl), and an archive is put together from byte ranges of the Dutch
+// archive and of its own <name>.delta (the edition's bytes only) by the map's segments, so the page keeps and the game
+// reads the edition's original archive.
 import { Vfs } from '../host/vfs.js';
+import { fetchOk, syncGet } from './fetch-gate.js';
 
 const PARALLEL = 6;
 const GAP = 4;                 // pages: runs closer than this are fetched in one request (64 KB of 16 KB pages)
@@ -28,10 +36,31 @@ const INI = /\.ini$/i;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * What is wrong with an answer, or null: a range must come as 206 with its own Content-Range and exactly its bytes, or as
+ * 200 with the whole file (a server that ignores Range); a whole file as 200 with its size from files.json.
+ */
+export function answerProblem(f, range, status, contentRange, length) {
+  if (range && status === 206) {
+    const m = /^bytes (\d+)-(\d+)\/(\d+|\*)$/.exec(contentRange || '');
+    if (!m || Number(m[1]) !== range[0] || Number(m[2]) !== range[1] - 1) return `${f.name}: Content-Range ${contentRange} for bytes ${range[0]}-${range[1] - 1}`;
+    if (length !== range[1] - range[0]) return `${f.name}: ${length} bytes for a range of ${range[1] - range[0]}`;
+    return null;
+  }
+  if (status === 200) return length === f.size ? null : `${f.name}: ${length} bytes, the file has ${f.size}`;
+  return `${f.name}: HTTP ${status}`;
+}
+
 export class GameFiles {
   /** url(name): the address of a game file (data/ + name, relative to the page's folder). */
-  constructor(url, manifest, preload) {
-    this.url = url;
+  constructor(url, manifest, preload, { share = null, sharedUrl = null } = {}) {
+    this.ownUrl = url;
+    this.share = share && share.version === 1 && sharedUrl ? share : null;
+    this.sharedUrl = sharedUrl;
+    // the address of a whole file: the Dutch twin's when the edition shares it
+    this.url = (name) => (this.share && this.share.files[name] ? this.sharedUrl(this.share.files[name]) : this.ownUrl(name));
+    this.sources = new Map();      // address -> Uint8Array: a source a server sent whole (it ignored Range)
+    this.probes = new Map();       // address -> the first request of a source (the others wait for it)
     this.page = manifest.page || 16384;
     this.list = manifest.files.map(([name, size]) => ({ name, size, key: name.toLowerCase(), ranged: (manifest.ranged || []).some((r) => r.toLowerCase() === name.toLowerCase()) }));
     this.byKey = new Map(this.list.map((f) => [f.key, f]));
@@ -144,25 +173,23 @@ export class GameFiles {
   }
 
   /**
-   * One request, asked again when it fails: a file whole (range null) or bytes [start, end). A server that ignores the
-   * range answers 200 with the whole file: that is returned (the caller keeps all of it).
+   * One request through the gate, asked again when its answer is wrong: a file whole (range null) or bytes [start, end).
+   * A server that ignores the range answers 200 with the whole file: that is returned (the caller keeps all of it).
    */
   async get(f, range) {
+    const arc = this.share && range && this.share.archives[f.name];
+    if (arc) return this.assemble(arc, range, (src, a, b) => this.part(src, a, b));
     let error = null;
     for (let t = 0; t < TRIES; t++) {
       if (t) await sleep(t * 500);
       try {
-        const r = await fetch(this.url(f.name), range ? { headers: { Range: `bytes=${range[0]}-${range[1] - 1}` } } : undefined);
-        if (range && r.status === 206) {
-          const b = new Uint8Array(await r.arrayBuffer());
-          if (b.length !== range[1] - range[0]) throw new Error(`${f.name}: ${b.length} bytes for a range of ${range[1] - range[0]}`);
-          this.fetched.requests++; this.fetched.bytes += b.length;
-          return b;
-        }
-        if (r.status === 200) { const b = new Uint8Array(await r.arrayBuffer()); this.fetched.requests++; this.fetched.bytes += b.length; return b; }
-        error = new Error(`${f.name}: ${r.status} ${r.statusText}`);
-        if (r.status === 404) break;
-      } catch (e) { error = e; }
+        const r = await fetchOk(this.url(f.name), range ? { headers: { Range: `bytes=${range[0]}-${range[1] - 1}` } } : undefined);
+        const b = new Uint8Array(await r.arrayBuffer());
+        const bad = answerProblem(f, range, r.status, r.headers.get('Content-Range'), b.length);
+        if (bad) { error = new Error(bad); continue; }
+        this.fetched.requests++; this.fetched.bytes += b.length;
+        return b;
+      } catch (e) { error = e; if (/HTTP 404/.test(e.message)) break; }
     }
     throw error;
   }
@@ -170,23 +197,129 @@ export class GameFiles {
   /** The same synchronously, for a read during the race (the game thread waits; a worker may do this). */
   getSync(f, range) {
     const t0 = performance.now();
+    const arc = this.share && range && this.share.archives[f.name];
+    if (arc) {
+      let bytes;
+      try { bytes = this.assemble(arc, range, (src, a, b) => this.partSync(src, a, b), true); } catch { return null; }
+      this.demand.requests++; this.demand.bytes += bytes.length; this.demand.ms += performance.now() - t0;
+      this.demand.last = [...this.demand.last.slice(-7), `${f.name}@${range[0]}+${range[1] - range[0]}`];
+      return { bytes, whole: false };
+    }
     for (let t = 0; t < TRIES; t++) {
+      let x;
       try {
-        const x = new XMLHttpRequest();
-        x.open('GET', this.url(f.name), false);
-        x.responseType = 'arraybuffer';
-        if (range) x.setRequestHeader('Range', `bytes=${range[0]}-${range[1] - 1}`);
-        x.send();
-        if (x.status === 206 || x.status === 200) {
-          const b = new Uint8Array(x.response);
-          this.demand.requests++; this.demand.bytes += b.length; this.demand.ms += performance.now() - t0;
-          this.demand.last = [...this.demand.last.slice(-7), range ? `${f.name}@${range[0]}+${range[1] - range[0]}` : f.name];
-          return { bytes: b, whole: x.status === 200 };
-        }
-        if (x.status === 404) return null;
-      } catch (e) { /* asked again */ }
+        x = syncGet(this.url(f.name), (q) => { q.responseType = 'arraybuffer'; if (range) q.setRequestHeader('Range', `bytes=${range[0]}-${range[1] - 1}`); });
+      } catch (e) { if (/HTTP 404/.test(e.message)) return null; continue; }
+      const b = new Uint8Array(x.response);
+      if (answerProblem(f, range, x.status, x.getResponseHeader('Content-Range'), b.length)) continue;
+      this.demand.requests++; this.demand.bytes += b.length; this.demand.ms += performance.now() - t0;
+      this.demand.last = [...this.demand.last.slice(-7), range ? `${f.name}@${range[0]}+${range[1] - range[0]}` : f.name];
+      return { bytes: b, whole: x.status === 200 };
     }
     return null;
+  }
+
+  /**
+   * Bytes [start, end) of a shared archive from its sources by the map's segments ([start, length, source 0 the Dutch
+   * archive or 1 the delta, start there]); get({ url, size }, a, b) fetches bytes [a, b) of one source. sync: get
+   * returns bytes, else a promise of them.
+   */
+  assemble(arc, [start, end], get, sync = false) {
+    const out = new Uint8Array(end - start), jobs = [];
+    // the segments are in order: the first that ends after start, by halving
+    const seg = arc.segments;
+    let lo = 0, hi = seg.length - 1;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (seg[mid][0] + seg[mid][1] <= start) lo = mid + 1; else hi = mid; }
+    for (let k = lo; k < seg.length && seg[k][0] < end; k++) {
+      const [s0, len, src, from] = seg[k];
+      const a = Math.max(start, s0), b = Math.min(end, s0 + len);
+      if (b <= a) continue;
+      jobs.push([src, from + (a - s0), from + (b - s0), a - start]);
+    }
+    // per source, pieces less than GAP pages apart in one request (the bytes between come along): the delta's pieces
+    // follow each other there, and the Dutch members mostly keep their order
+    const fetches = [];
+    for (const src of [0, 1]) {
+      const mine = jobs.filter((j) => j[0] === src).sort((x, y) => x[1] - y[1]);
+      const source = src ? { url: this.ownUrl(arc.delta), size: arc.deltaSize } : { url: this.sharedUrl(arc.from), size: arc.fromSize };
+      for (const j of mine) {
+        const last = fetches.at(-1);
+        if (last && last.source === source && j[1] - last.b <= GAP * this.page) { last.b = Math.max(last.b, j[2]); last.pieces.push(j); }
+        else fetches.push({ source, a: j[1], b: j[2], pieces: [j] });
+      }
+    }
+    const place = (f, bytes) => { for (const [, a, b, at] of f.pieces) out.set(bytes.subarray(a - f.a, b - f.a), at); };
+    if (sync) { for (const f of fetches) place(f, get(f.source, f.a, f.b)); return out; }
+    return Promise.all(fetches.map(async (f) => place(f, await get(f.source, f.a, f.b)))).then(() => {
+      this.fetched.requests += fetches.length; this.fetched.bytes += out.length;
+      return out;
+    });
+  }
+
+  /** Bytes [a, b) of a source file (the Dutch archive, a delta) through the gate, checked; a whole answer is kept. */
+  async part({ url, size }, a, b) {
+    // the first request of a source alone: a server that ignores Range sends it whole once, not once per piece
+    const first = this.probes.get(url);
+    if (first) await first.catch(() => {});
+    const kept = this.sources.get(url);
+    if (kept) return kept.subarray(a, b);
+    if (!first) { const p = this.partFetch({ url, size }, a, b); this.probes.set(url, p); return p; }
+    return this.partFetch({ url, size }, a, b);
+  }
+
+  async partFetch({ url, size }, a, b) {
+    const f = { name: decodeURIComponent(url.replace(/^.*\//, '')), size };
+    let error = null;
+    for (let t = 0; t < TRIES; t++) {
+      if (t) await sleep(t * 500);
+      try {
+        const r = await fetchOk(url, { headers: { Range: `bytes=${a}-${b - 1}` } });
+        const bytes = new Uint8Array(await r.arrayBuffer());
+        const bad = answerProblem(f, [a, b], r.status, r.headers.get('Content-Range'), bytes.length);
+        if (bad) { error = new Error(bad); continue; }
+        if (r.status === 200) { this.sources.set(url, bytes); return bytes.subarray(a, b); }
+        return bytes;
+      } catch (e) { error = e; if (/HTTP 404/.test(e.message)) break; }
+    }
+    throw error;
+  }
+
+  /** The same synchronously (the game thread waits). */
+  partSync({ url, size }, a, b) {
+    const kept = this.sources.get(url);
+    if (kept) return kept.subarray(a, b);
+    const f = { name: decodeURIComponent(url.replace(/^.*\//, '')), size };
+    for (let t = 0; t < TRIES; t++) {
+      let x;
+      try { x = syncGet(url, (q) => { q.responseType = 'arraybuffer'; q.setRequestHeader('Range', `bytes=${a}-${b - 1}`); }); } catch (e) { if (/HTTP 404/.test(e.message)) break; continue; }
+      const bytes = new Uint8Array(x.response);
+      if (answerProblem(f, [a, b], x.status, x.getResponseHeader('Content-Range'), bytes.length)) continue;
+      if (x.status === 200) { this.sources.set(url, bytes); return bytes.subarray(a, b); }
+      return bytes;
+    }
+    throw new Error(`${f.name}: bytes ${a}..${b} could not be fetched`);
+  }
+
+  /** For checks (tools/check-rate-limit.mjs): what is kept, as runs of bytes with their SHA-256 (hex). */
+  async keptDigest() {
+    const out = [];
+    const hex = async (b) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map((x) => x.toString(16).padStart(2, '0')).join('');
+    for (const f of this.list) {
+      if (this.whole.has(f.key)) out.push({ name: f.name, start: 0, length: this.whole.get(f.key).length, sha256: await hex(this.whole.get(f.key)) });
+      const kept = this.pages.get(f.key);
+      if (!kept || !kept.size) continue;
+      const ps = [...kept.keys()].sort((a, b) => a - b);
+      for (let k = 0; k < ps.length;) {
+        let j = k;
+        while (j + 1 < ps.length && ps[j + 1] === ps[j] + 1) j++;
+        const parts = ps.slice(k, j + 1).map((p) => kept.get(p));
+        const run = new Uint8Array(parts.reduce((n, b) => n + b.length, 0));
+        let at = 0; for (const b of parts) { run.set(b, at); at += b.length; }
+        out.push({ name: f.name, start: ps[k] * this.page, length: run.length, sha256: await hex(run) });
+        k = j + 1;
+      }
+    }
+    return out;
   }
 
   /** A fresh Vfs over what is kept; what is not is fetched when the race reads it. */

@@ -1,11 +1,11 @@
 # RedCat SuperKarts, recompiled
 
-Tested (2.1.0): in headless Chromium, both editions from the menu to a finished race and back, a second race and an Adventure event, on the development server, the packaged site and the website; the Linux desktop build's launch check. Not every circuit, mode, difficulty or Adventure event was played; real phones, Safari and the Windows and macOS packages on their own systems were not tested. See [the release notes](docs/releases/2.1.0.md).
+**Tested (2.2.0):** the first Dutch Adventure event from a new profile, with a failed qualification, a retry that qualified, a relaunch with the profile, records and settings kept; all six circuits started in QuickRace and the German edition in one race; Chromium, Firefox and WebKit (Playwright), Android Chrome (emulator, slow-phone and touch checks), the Windows installer and zip under Wine, the Linux package's launch check; the website upgrade from 2.1.0 and the request-limit test. Not every circuit, mode, difficulty or Adventure event was played through; real phones, Safari and the Windows and macOS packages on their own systems were not tested. See [the test record](docs/functional-parity.md).
 
-**Version 2.1.0** · [Changelog](CHANGELOG.md) · [Release notes](docs/releases/2.1.0.md) ·
+**Version 2.2.0** · [Changelog](CHANGELOG.md) · [Release notes](docs/releases/2.2.0.md) ·
 [Play in the browser](https://games.nostalgiarealm.com/redcatsuperkarts/) ·
-[GitHub downloads](https://github.com/NostalgiaRealm/RedCat-SuperKarts/releases/tag/v2.1.0) ·
-[GitLab downloads](https://gitlab.com/Nostalgia_Realm/RedCat-SuperKarts/-/releases/v2.1.0)
+[GitHub downloads](https://github.com/NostalgiaRealm/RedCat-SuperKarts/releases/tag/v2.2.0) ·
+[GitLab downloads](https://gitlab.com/Nostalgia_Realm/RedCat-SuperKarts/-/releases/v2.2.0)
 
 > **This is a static recompilation, not a reconstruction.** From version 2.0.0 RedCat SuperKarts runs the
 > game's own original race program, `rcskspel.dat` (Davilex, 2000), recompiled from x86 machine code to
@@ -50,6 +50,13 @@ byte the same on both discs. What differs is data, and each edition has its own:
 - **The race's files:** the German `rcs.img` (voices, HUD art), `language.ini` and `overlay.ini` (German HUD texts) and
   `track.ini` (two values differ) come from the German disc (`data-de/` on the website; `public/game/de/` has its file
   and preload lists).
+- **Stored once (2.2.0):** what the German disc shares with the Dutch one is not stored twice. 80 of its 89 race files
+  are byte for byte Dutch ones, and 123.8 MB of its 182.7 MB `rcs.img` are members the Dutch `rcs.img` holds too
+  (compared member by member through `rcs.ind`). `tools/share-editions.mjs` writes the map
+  (`public/game/de/share.json`) and the German-only bytes (`rcs.img.delta`, `rc.img.delta`); the browser reads the
+  shared bytes from `data/` and its own from `data-de/` and puts the German archive together by the map, and every
+  build rebuilds it and checks its SHA-256. Of the German edition's 198.8 MB of race files 139.8 MB (70.3 %) are read
+  from the Dutch ones and 59.0 MB are its own: the website and each desktop package are 139.8 MB smaller.
 - **The menu:** its art, voices, movies, help and texts (`shellang.ini`'s German table, `DU brief.dat` and
   `DU shellimg.dat`, which start the adventure in Germany and unlock the countries in another order) in
   `public/assets-de/`, made from the German disc by `tools/editions/build-edition.mjs`. The German menu program is
@@ -130,18 +137,22 @@ explained, with the original's behaviour and its cost, in [`docs/intentional-dif
 The engine is Davilex's racing engine that A2 Racer 4 also uses (113 shared source files, the same
 DirectX 5 interfaces), which is why A2's host fits. Background: [`docs/recomp-feasibility.md`](docs/recomp-feasibility.md).
 
-In the published repository `original-source/` lies in the repository itself. On the development machine this
+In the published repository `original-source/` lies in the repository itself, and so do the race's original files:
+`game-data/nl/` holds the 89 Dutch ones (`rcs.img` as 64 MiB parts, GitHub takes no file over 100 MB) and
+`game-data/de/` only what the German disc has of its own (7 files and the archives' deltas, 59 MB; the rest it shares
+with the Dutch files, see [Languages](#languages-dutch-and-german)). `npm ci` joins the parts, rebuilds the German
+archives and checks every file by SHA-256 (`tools/game-data-store.mjs restore`). On the development machine this
 port was built in a folder of its own beside a checkout of the JavaScript port (`../RedCat Superkarts`, branch
-`javascript-port`); several tools still read from there: Playwright for the browser checks, the installation copy
-of the game's data, and the JavaScript port's runtime for side-by-side comparisons. Point them elsewhere with
-`PLAYWRIGHT_MODULE`, `SUPERKARTS_DATA` and `SUPERKARTS_ORIGINAL_SOURCE`.
+`javascript-port`); a few tools still read from there: Playwright for the browser checks, the CD copies the store was
+made from (`npm run share` and `npm run game-data split` regenerate it), and the JavaScript port's runtime for
+side-by-side comparisons. Point them elsewhere with `PLAYWRIGHT_MODULE`, `SUPERKARTS_DATA`/`SUPERKARTS_DISC`
+(which also make the tools read the CD copies instead of `game-data/`) and `SUPERKARTS_ORIGINAL_SOURCE`.
 
 ## Run it
 
-Inputs stay where they are and are only read: the executable and Ghidra's function lists from
-`../RedCat Superkarts/original-source/` (`SUPERKARTS_ORIGINAL_SOURCE` overrides), the game's files from the
-installation copy in `../RedCat Superkarts/evidence/native/runtime/wineprefix/.../RedCat Super Karts/data`
-(`SUPERKARTS_DATA` or `--data` overrides).
+Inputs stay where they are and are only read: the executable and Ghidra's function lists from `original-source/`
+(`SUPERKARTS_ORIGINAL_SOURCE` overrides), the game's files from `game-data/` after `npm ci` (`SUPERKARTS_DATA` or
+`--data` reads an installation's data folder instead).
 
 Rebuild the WebAssembly module (5 s; needs Python with capstone, e.g. the reverse-engineering environment):
 

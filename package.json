@@ -1,6 +1,6 @@
 {
   "name": "redcat-superkarts-recomp",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "private": true,
   "type": "module",
   "main": "electron/main.mjs",
@@ -8,8 +8,11 @@
   "description": "RedCat SuperKarts (2000) with its original race program recompiled from x86 to WebAssembly",
   "author": "NostalgiaRealm",
   "license": "UNLICENSED",
-  "engines": { "node": "24.x" },
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
+    "postinstall": "node tools/game-data-store.mjs restore",
     "recompile": "${RCSK_PYTHON:-python3} -I tools/recomp/build.py",
     "headless": "node tools/run-headless.mjs",
     "manifest": "node tools/build-manifest.mjs",
@@ -25,11 +28,14 @@
     "dist:win": "electron-builder --win --x64 --publish never",
     "dist:mac": "electron-builder --mac --x64 --arm64 --publish never",
     "test:desktop": "node tools/desktop-check.mjs",
-    "site:archive": "node tools/site-archive.mjs"
+    "site:archive": "node tools/site-archive.mjs",
+    "share": "node tools/share-editions.mjs",
+    "game-data": "node tools/game-data-store.mjs"
   },
   "devDependencies": {
     "electron": "44.9.2",
     "electron-builder": "26.15.3",
+    "esbuild": "0.28.2",
     "playwright": "1.58.2"
   }
 }

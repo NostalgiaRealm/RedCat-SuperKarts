@@ -15,12 +15,38 @@
 // RANGED: the packed archives, read in pieces (an index .ind of member names and offsets, the race seeks into the
 // .img): the browser fetches the byte ranges a race reads (source/web/game-files.js) and never gets a .gz copy of them
 // (a server's gzip_static would answer a Range request with bytes of the .gz).
-import { existsSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EDITIONS } from './editions.mjs';
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const STORE = join(ROOT, 'game-data');
+
+/**
+ * The race files from game-data/ when it is restored (tools/game-data-store.mjs), else null: the Dutch ones under
+ * game-data/nl/; an edition's own under game-data/<id>/, the ones it shares from game-data/nl/ (public/game/<id>/
+ * share.json) and its archives as restore rebuilt them in game-data/<id>/.
+ */
+function storeRaceFiles(edition) {
+  const listOf = (dir) => {
+    const sums = join(dir, 'SHA256SUMS');
+    if (!existsSync(sums)) return null;
+    return readFileSync(sums, 'utf8').trim().split('\n').map((l) => l.slice(66)).filter((n) => !/\.part-\d+$/.test(n) && !/\.delta$/.test(n));
+  };
+  const nlNames = listOf(join(STORE, 'nl'));
+  if (!nlNames) return null;
+  const at = (p) => (existsSync(p) ? { size: statSync(p).size, from: p } : null);
+  if (edition === 'nl') {
+    const files = nlNames.sort().map((name) => ({ name, ...at(join(STORE, 'nl', name)) }));
+    return files.every((f) => f.from) ? { files, data: null, disc: null, store: join(STORE, 'nl') } : null;
+  }
+  const dir = join(STORE, edition), shareFile = join(ROOT, 'public', EDITIONS[edition].game, 'share.json');
+  if (!listOf(dir) || !existsSync(shareFile)) return null;
+  const share = JSON.parse(readFileSync(shareFile, 'utf8'));
+  const files = nlNames.sort().map((name) => ({ name, ...at(share.files[name] ? join(STORE, 'nl', share.files[name]) : join(dir, name)) }));
+  return files.every((f) => f.from) ? { files, data: null, disc: null, store: dir } : null;
+}
 const JS = join(ROOT, '..', 'RedCat Superkarts');
 export const DEFAULT_DATA = join(JS, 'evidence', 'native', 'runtime', 'wineprefix', 'drive_c', 'Program Files (x86)', 'Davilex', 'RedCat Super Karts', 'data');
 export const DEFAULT_DISC = join(JS, 'evidence', 'native', 'runtime', 'disc', 'data');
@@ -34,7 +60,12 @@ const SKIP = /^(rcsk\.exe|rcskspel\.dat|rcskmenu\.dat|rcmovie\.dat|smackw32\.dll
  * the installer leaves out (rcs.chk, redcat.cmp), so the Dutch installation's list of names is taken and every file is
  * read from the German CD (checked 2026-12-11: the German CD has every one of those 89 names).
  */
-export function raceFiles({ data = process.env.SUPERKARTS_DATA || DEFAULT_DATA, disc = process.env.SUPERKARTS_DISC || DEFAULT_DISC, edition = 'nl' } = {}) {
+export function raceFiles({ data = process.env.SUPERKARTS_DATA || DEFAULT_DATA, disc = process.env.SUPERKARTS_DISC || DEFAULT_DISC, edition = 'nl', store = !process.env.SUPERKARTS_DATA && !process.env.SUPERKARTS_DISC } = {}) {
+  // the copy in git (tools/game-data-store.mjs, restored by npm ci) first: the same bytes, checked by SHA-256
+  if (store) {
+    const fromStore = storeRaceFiles(edition);
+    if (fromStore) return fromStore;
+  }
   if (edition !== 'nl') {
     const de = EDITIONS[edition];
     const names = raceFiles({ data, disc }).files.map((f) => f.name);

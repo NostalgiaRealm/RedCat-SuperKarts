@@ -26,6 +26,8 @@ const OUT = resolve(ROOT, opt('out', 'evidence/checks/race-handoff'));   // an a
 mkdirSync(OUT, { recursive: true });
 const config = { country: Number(opt('country', 0)), character: Number(opt('character', 0)), raceType: Number(opt('race', 0)), difficulty: Number(opt('difficulty', 1)) };
 const BUDGET = Number(opt('budget', 40000));
+// the bot's speeds (km/h): on the straight and in a sharp turn (source/host/bot.js takes the same)
+const FAST = Number(opt('fast', 140)), TURN = Number(opt('turn', 70)), SHARP = Number(opt('sharp', 0.5)), AHEAD = Number(opt('ahead', 4));
 const recordMs = opt('record-ms', null);
 const NAME = opt('name', `drive-c${config.country}-p${config.character}-r${config.raceType}-d${config.difficulty}${recordMs ? '-record' + recordMs : ''}`);
 const settings = await defaultSettings();
@@ -55,7 +57,7 @@ for (; ticks < BUDGET; ticks++) {
   if (s.phase === 6) { gameOver++; if (gameOver > 80 && gameOver < 90) keys = [VK.RETURN]; }
   if (s.phase === 0 || s.phase === 8) {
     const p = r.player();
-    const c = ((p.sector + 4) % N + N) % N;
+    const c = ((p.sector + AHEAD) % N + N) % N;
     const t = r.route.pos(c);
     const w = r.u32(0x680b28) + r.route.waypoint(c) * 0x984;
     if (offTicks > 0) { offTicks--; t[0] += -r.f32(w + 0x50) * offset; t[2] += r.f32(w + 0x48) * offset; }
@@ -79,7 +81,7 @@ for (; ticks < BUDGET; ticks++) {
       if (reverse === 0) offTicks = 160;
       keys = [VK.DOWN, ang > 0 ? VK.RIGHT : VK.LEFT];
     } else {
-      const want = Math.abs(ang) > 0.5 ? 70 : 140;
+      const want = Math.abs(ang) > SHARP ? TURN : FAST;
       if (s.kmh < want) keys.push(VK.UP);
       else if (s.kmh > want + 40) keys.push(VK.DOWN);
       if (ang > 0.05) keys.push(VK.LEFT);

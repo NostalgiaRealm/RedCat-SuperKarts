@@ -19,7 +19,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TYPES = { '.html': 'text/html', '.js': 'application/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.svg': 'image/svg+xml', '.wav': 'audio/wav', '.ttf': 'font/ttf', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.txt': 'text/plain', '.md': 'text/plain', '.ini': 'application/octet-stream' };
 const ISOLATION = { 'Cross-Origin-Opener-Policy': 'same-origin', 'Cross-Origin-Embedder-Policy': 'require-corp' };
 /** Cache-Control for a path below the prefix, as the map in docs/nginx-redcatsuperkarts-cache.conf; like nginx's add_header without "always" it goes on 2xx and 3xx answers only. */
-export const cachePolicy = (rel) => (/^(app|data)\//.test(rel) ? 'public, max-age=31536000, immutable' : /^assets\//.test(rel) ? 'public, max-age=86400' : 'no-cache');
+export const cachePolicy = (rel) => (/^(app|data(?:-de)?)\//.test(rel) ? 'public, max-age=31536000, immutable' : /^assets(?:-de)?\//.test(rel) ? 'public, max-age=86400' : 'no-cache');
 
 /**
  * Starts the server. Returns { url, port, log, close() }; log is every request as

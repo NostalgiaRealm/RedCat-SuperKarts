@@ -14,12 +14,19 @@
 //   (source/host/free-flight.js). Its Instellingen holds the race under the settings (runner.menu, raceMenu) and
 //   their OK or Terug gives it back (resumeRace), where the JS port suspended and resumed its viewer.
 // - Settings that change are also passed to runner.applySettings().
+// - The cogwheel (2.2.0, AGENTS.md "In-game settings for 3D play"): during a race #race-settings opens Meer instellingen
+//   (the port's own settings) over the held race, and its OK or Terug gives the race back; F9 hides or shows the
+//   cogwheel, three fingers on the picture or the pad's Y in the game's pause open it without a keyboard (the runner's
+//   'gear' and 'settings'). Render scale 0.25x..5x in 20 stops, MSAA Uit/2x/4x/8x in one list, the size drawn now and a
+//   size the GPU refused (the runner's 'fallback', which restores what worked) are shown there.
 // recomp: the edition the chooser picked (source/edition.js): its asset paths, shellang.ini table and saves
 import {edition,asset,saveStorage} from './edition.js';
 // recomp: the port's own texts in the edition's language (source/locale.js)
 import {t} from './locale.js';
-import {readSettings,writeSettings,renderDimensions,autoPixelBudget,chooseMultisampleCount} from './menu/settings.js';
+import {readSettings,writeSettings,renderDimensions,autoPixelBudget,chooseMultisampleCount,SCALE_STOPS,scaleLabel} from './menu/settings.js';
 import {GAME_VERSION} from './version.js';
+// recomp (2.2.0): every download through one gate that waits out a host's 429 or 503 (web-host-request-limits.md)
+import {fetchOk,onServerBusy,retryElements,probeCss,preloadScripts} from './web/fetch-gate.js';
 import {MoviePlayback} from './menu/movie-playback.js';
 import {InputController,nativeIntroSkipKey} from './menu/input.js';
 import {NativeMenu} from './menu/native-menu.js';
@@ -61,6 +68,8 @@ let moreSettingsDraft=null;
 let runner=null,racing=false,lastRunnerConfig=null;
 // recomp: raceMenu is true while the settings are open over a held race (the flight panel's Instellingen).
 let raceMenu=false;
+// recomp: the settings over the race came from the cogwheel (Meer instellingen only; OK or Terug give the race back)
+let gearMenu=false;
 const visitedForms=new Set();
 const firstTimePhases={main:'PHASE_MAIN',characters:'PHASE_SELECTCHAR',
   countries:'PHASE_SELECTCOUNTRY',adventure:'PHASE_ADVENT_MAIN'};
@@ -92,7 +101,6 @@ function message(text){$('message').textContent=text;$('message').hidden=false;c
 // Dutch as the menu; the link to the old version appears only when classic/ answers.
 const UNSUPPORTED_WHY={isolation:t('whyIsolation'),
   wasm:t('whyWasm'),
-  canvas:t('whyCanvas'),
   webgl2:t('whyWebgl2')};
 function showUnsupported(reason){
   const box=$('unsupported');
@@ -115,6 +123,16 @@ const flightActions=document.createElement('div');flightActions.append(button(t(
 }),button(t('stopFlying'),()=>{
   settings.freeFlight=false;storeSettings();
 }));flightPanel.append(flightHelp,flightActions);$('app').append(flightPanel);
+// recomp: the cogwheel (#race-settings): Meer instellingen over the held race. Not focusable and no focus on a press, so
+// Space or Enter for the game never press it; shown again when the settings are asked for without it.
+function openRaceSettings(){
+  if(!runner?.active||raceMenu||mode!=='race')return;
+  if(settings.gear===false){settings.gear=true;storeSettings();}
+  raceMenu=true;gearMenu=true;flightPanel.hidden=true;flightTouch.hidden=true;$('race-settings').hidden=true;
+  runner.menu(true);input.resyncPad();showBrowserSettings('race');
+}
+$('race-settings').addEventListener('pointerdown',e=>e.preventDefault());
+$('race-settings').addEventListener('click',openRaceSettings);
 const flightTouch=document.createElement('div');flightTouch.id='flight-touch';flightTouch.hidden=true;
 for(const label of [t('up'),t('down')])flightTouch.append(button(label,()=>{}));
 $('touch-controls').insertBefore(flightTouch,$('touch-stop'));
@@ -122,7 +140,7 @@ function button(text,handler,attrs={}){
   const b=document.createElement('button');b.textContent=text;
   const definitions={[t('help')]:['mn_0222','defHelpButtonButtonStateChange'],[t('settings')]:['mn_0219','defOptionButtonButtonStateChange'],[t('quit')]:['mn_0220','defQuitButtonButtonStateChange'],[t('back')]:['mn_0216','defBackButtonButtonStateChange'],[t('ok')]:['mn_0217','defOkButtonButtonStateChange'],[t('start')]:['mn_0217','defOkButtonButtonStateChange']};
   const radio=text&&Object.hasOwn(attrs,'aria-pressed'),[art,press]=radio?['mn_0005',null]:definitions[text]||['mn_0004',null];
-  for(const [state,suffix]of [['up',radio?'b':'a'],['hover',radio?'d':'b'],['down','c']])b.style.setProperty('--'+state,`url("${assetURL(asset(`menu/${art}${suffix}.png`))}")`);
+  for(const [state,suffix]of [['up',radio?'b':'a'],['hover',radio?'d':'b'],['down','c']]){const url=assetURL(asset(`menu/${art}${suffix}.png`));b.style.setProperty('--'+state,`url("${url}")`);if(state==='up')probeCss(b,'--'+state,url);}
   if(text){
     const width=radio?117:119,height=radio?40:43;b.style.width=width+'px';b.style.height=height+'px';
     const mask=radio?'mn_0005z.bmp':text===t('ok')||text===t('start')?'mn_0217z.bmp':'mn_0004z.bmp';
@@ -144,7 +162,7 @@ function artButton(art,text,handler,selected=false){
   const span=document.createElement('span');span.textContent=text;b.append(img,span);return b;
 }
 // recomp: the menus hide the race's canvas, FPS counter and touch controls (the JS port: #world stays, its HUDs hide).
-function hideRace(){$('game').hidden=true;$('fps-counter').hidden=true;$('touch-controls').hidden=true;}
+function hideRace(){$('game').hidden=true;$('fps-counter').hidden=true;$('touch-controls').hidden=true;$('race-settings').hidden=true;}
 function base(title,art,variant=''){
   bindingCapture=null;mode='menu';input.setMode('menu');screen.hidden=false;$('intro').hidden=true;hideRace();
   const wrap=document.createElement('div');wrap.className='menu '+variant;
@@ -412,7 +430,7 @@ async function showHelp(topicId){
   helpSession=session;helpReturn=closeHelp;
   page='help';base(t('help'),null);
   try{
-    helpData||=await fetch(asset('help/topics.json')).then(r=>{if(!r.ok)throw Error('Original help: '+r.status);return r.json();});
+    helpData||=await fetchOk(asset('help/topics.json')).then(r=>r.json(),e=>{throw Error('Original help: '+e.message);});
     if(helpSession!==session||page!=='help')return;
     const context=typeof topicId==='string'?topicId:nativeHelpContext(previous,{playMode})??1;
     helpViewer=new HelpViewer(helpData,context,{screen,button,onClose:closeHelp});
@@ -700,13 +718,14 @@ function showBrowserSettings(from='main'){
   const {content,footer}=base(t('moreSettings'),null,'more-settings');
   const form=document.createElement('div');form.className='settings-form';
   form.innerHTML=`<h2>${t('display')}</h2><label>${t('resolution')}<select id="resolution"><option value="auto">${t('automatic')}</option><option value="native">${t('nativeResolution')}</option>${['640x480','800x600','1024x768','1280x720','1920x1080','2560x1440','3840x2160'].map(x=>`<option value="${x}">${x.replace('x',' × ')}</option>`).join('')}</select></label>
-  <label>${t('renderScale')} <output id="scale-value"></output><input id="scale" aria-label="${t('renderScale')}" type="range" min="25" max="200" step="5"><small id="effective-resolution"></small></label>
+  <label>${t('renderScale')} <output id="scale-value"></output><input id="scale" aria-label="${t('renderScale')}" type="range" min="25" max="500" step="25" list="scale-stops"><datalist id="scale-stops">${SCALE_STOPS.map(v=>`<option value="${v}"></option>`).join('')}</datalist><small id="effective-resolution"></small></label>
   <p class="settings-detail">${t('renderScaleDetail')}</p>
   <label class="settings-toggle"><input id="show-fps" type="checkbox">${t('showFps')}</label>
   <p class="settings-detail">${t('showFpsDetail')}</p>
-  <label class="settings-toggle"><input id="msaa-enabled" type="checkbox">${t('msaa')}</label>
-  <label>${t('msaaQuality')}<select id="msaa-samples"><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></label>
+  <label>${t('msaa')}<select id="msaa"><option value="0">${t('off')}</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select></label>
   <p id="msaa-status" class="settings-detail" role="status"></p>
+  <p id="render-now" class="settings-detail" role="status"></p>
+  <p class="settings-detail">${t('gearHint')}</p>
   <label class="settings-toggle"><input id="surface-shadows" type="checkbox">${t('surfaceShadows')}</label>
   <p class="settings-detail">${t('surfaceShadowsDetail')}</p>
   <label class="settings-toggle"><input id="smooth-engine-lights" type="checkbox">${t('engineLights')}</label>
@@ -722,7 +741,7 @@ function showBrowserSettings(from='main'){
   <p id="game-version" class="settings-detail settings-version">${t('version',{version:GAME_VERSION})}</p>`;
   content.append(form);
   $('resolution').value=draft.resolution;$('scale').value=draft.renderScale;$('deadzone').value=draft.deadzone*100;$('touch').value=draft.touch;
-  $('msaa-enabled').checked=draft.msaaEnabled;$('msaa-samples').value=draft.msaaSamples;$('show-fps').checked=draft.showFps;$('surface-shadows').checked=draft.surfaceShadows;$('smooth-engine-lights').checked=draft.smoothEngineLights;
+  $('msaa').value=draft.msaaEnabled?String(draft.msaaSamples):'0';$('show-fps').checked=draft.showFps;$('surface-shadows').checked=draft.surfaceShadows;$('smooth-engine-lights').checked=draft.smoothEngineLights;
   const flightToggle=button(draft.freeFlight?t('on'):t('off'),()=>{
     flightToggle.setAttribute('aria-pressed',String(flightToggle.getAttribute('aria-pressed')!=='true'));update();
   },{'aria-label':t('freeFlight'),'aria-pressed':String(Boolean(draft.freeFlight))});
@@ -759,12 +778,15 @@ function showBrowserSettings(from='main'){
   $('unlock-status').textContent=raceSave.locks?.every(locked=>!locked)?t('allUnlocked'):t('unlockInfo');
   const update=()=>{
     Object.assign(draft,{resolution:$('resolution').value,renderScale:Number($('scale').value),deadzone:Number($('deadzone').value)/100,touch:$('touch').value,
-      msaaEnabled:$('msaa-enabled').checked,msaaSamples:Number($('msaa-samples').value),showFps:$('show-fps').checked,surfaceShadows:$('surface-shadows').checked,smoothEngineLights:$('smooth-engine-lights').checked,
+      msaaEnabled:$('msaa').value!=='0',msaaSamples:$('msaa').value!=='0'?Number($('msaa').value):draft.msaaSamples,showFps:$('show-fps').checked,surfaceShadows:$('surface-shadows').checked,smoothEngineLights:$('smooth-engine-lights').checked,
       freeFlight:flightToggle.getAttribute('aria-pressed')==='true'});
     flightToggle.textContent=draft.freeFlight?t('on'):t('off');
     const size=renderDimensions({width:innerWidth,height:innerHeight,dpr:devicePixelRatio,...draft,autoPixels:autoPixelBudget()});
-    $('scale-value').textContent=draft.renderScale+'%';$('effective-resolution').textContent=t('effectiveResolution',size);
-    $('msaa-samples').disabled=!draft.msaaEnabled;
+    $('scale-value').textContent=scaleLabel(draft.renderScale,edition().lang);$('effective-resolution').textContent=t('effectiveResolution',size)+(size.limited?' '+t('scaleLimited'):'');
+    // what the race draws at now, and a size the GPU refused (race-runner.js 'fallback')
+    const now=runner?.active&&runner.renderSize;
+    $('render-now').textContent=[now?t('renderNow',{width:now.width,height:now.height,msaa:now.samples?now.samples+'×':t('off')}):'',
+      runner?.fallback?t('allocFallback',{width:runner.fallback.failed.width,height:runner.fallback.failed.height,msaa:runner.fallback.failed.samples?runner.fallback.failed.samples+'×':t('off')}):''].filter(Boolean).join(' ');
     // recomp: the runner may report the sample counts its renderer supports (msaaStatus.supportedSamples, as the
     // JS port's viewer did); without it the general note shows.
     const supported=runner?.msaaStatus?.supportedSamples;
@@ -784,6 +806,11 @@ function showBrowserSettings(from='main'){
   footer.replaceChildren(button(t('back'),()=>finishMoreSettings(false)),button(t('fullscreen'),async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch{message(t('noFullscreen'));}}),accept);
 }
 function finishMoreSettings(commit){
+  // recomp: from the cogwheel the settings are stored at once and the race comes back
+  if(gearMenu){
+    if(commit&&moreSettingsDraft){for(const key of ['resolution','renderScale','deadzone','touch','msaaEnabled','msaaSamples','showFps','surfaceShadows','smoothEngineLights','freeFlight'])settings[key]=moreSettingsDraft[key];storeSettings();}
+    gearMenu=false;moreSettingsDraft=null;optionsDraft=null;advancedSettingsActive=false;resumeRace();return;
+  }
   if(commit&&moreSettingsDraft){
     optionsDraft??=nativeOptionsDraft(settings);
     for(const key of ['resolution','renderScale','deadzone','touch','msaaEnabled','msaaSamples','showFps','surfaceShadows','smoothEngineLights','freeFlight'])optionsDraft[key]=moreSettingsDraft[key];
@@ -818,8 +845,10 @@ function menuKey(key,source){
   }
   if(mode==='reward'){if($('movie').paused&&(key==='Enter'||key==='Space'))moviePlayback.activate();return;}
   // Keyboard skips use the native key-press rule in the keydown listener
-  // below; skipping with any controller button is a browser adaptation.
+  // below; skipping with a controller button (A, B, Start, the D-pad, and
+  // Square: the shared skip rule's button) is a browser adaptation.
   if(mode==='intro'){if(!$('movie').paused){if(source!=='keyboard')finishIntro();}else if(key==='Enter'||key==='Space')moviePlayback.activate();return;}
+  if(key==='Skip')return;
   const items=nativeNavigationOrder([...screen.querySelectorAll('button,input,select,a[href],[role=button]')].filter(el=>!el.disabled&&el.tabIndex>=0&&el.getClientRects().length));
   const current=document.activeElement,index=items.indexOf(current);
   if(['ArrowRight','ArrowLeft'].includes(key)&&current instanceof HTMLInputElement&&current.type==='range'){
@@ -860,12 +889,19 @@ function frame(time){
   // wait in its own pause or requester (the JS port's mode 'paused') nor sits under the settings
   const flying=!!runner?.active&&runner.flying&&!runner.waiting&&!raceMenu&&mode==='race';
   if(flightPanel.hidden===flying){flightPanel.hidden=!flying;flightTouch.hidden=!flying;}
+  // recomp: the cogwheel, during a race unless F9 hid it; hidden it takes no input
+  const gear=!!runner?.active&&mode==='race'&&page==='driving'&&!raceMenu&&!flying&&settings.gear!==false;
+  if($('race-settings').hidden===gear)$('race-settings').hidden=!gear;
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 // Read-only diagnostics are used by automated checks; no simulated race completion.
 window.rcsk={get state(){return {mode,page,selection:{...selection},settings:{...settings},racing,lastRunnerConfig,menuAudio:menuAudio?.last};},get runner(){return runner;}};
-try{const [r,m,c,a]=await Promise.all([fetch(asset('ui/forms.json')),fetch(asset('menu/manifest.json')),fetch(asset('config.json')),fetch(asset('manifest.json'))]);if(r.ok&&m.ok){forms=await r.json();nativeMenu=new NativeMenu(forms,await m.json(),commonPress);}if(c.ok)configs=await c.json();
+// recomp: the gate's notice ("waiting for the server") for the menu's downloads and the race worker's ('busy'); an image,
+// sound or movie that fails tries again through it (retryElements, probeCss in button())
+onServerBusy(ms=>message(t('serverBusy',{seconds:Math.ceil(ms/1000)})));retryElements(document);
+const okJson=url=>fetchOk(url,undefined,{accept:r=>!/text\/html/i.test(r.headers.get('Content-Type')||'')}).catch(error=>{console.error(error);return {ok:false};});
+try{const [r,m,c,a]=await Promise.all([okJson(asset('ui/forms.json')),okJson(asset('menu/manifest.json')),okJson(asset('config.json')),okJson(asset('manifest.json'))]);if(r.ok&&m.ok){forms=await r.json();nativeMenu=new NativeMenu(forms,await m.json(),commonPress);}if(c.ok)configs=await c.json();
   // recomp: the German menu program reads its briefings and picture table from DU brief.dat and DU shellimg.dat
   // (their names are in its strings; original-source-de/menu-differences.md); the plain shellimg.dat on its disc is unused
   if(edition().id==='de'){for(const k of ['brief.dat','shellimg.dat'])if(configs['ini/du '+k])configs['ini/'+k]=configs['ini/du '+k];}if(a.ok)assetManifest=await a.json();}catch(error){console.error(error);}
@@ -880,9 +916,25 @@ adventureConfig=nativeAdventureConfiguration(configs);raceSave.locks??=[...adven
 // when the server has it) offered; the menu, its saves and highscores still work there, a race does not start.
 const notRunnable=unsupported();
 if(notRunnable){console.warn(`[${notRunnable.reason}] ${notRunnable.detail}`);showUnsupported(notRunnable.reason);}
-else try{runner=new RaceRunner({canvas:$('game'),touchRoot:$('touch-controls'),fpsElement:$('fps-counter'),settings:{...settings},
+// recomp 2.2.0: the two workers' script files through the fetch gate first (a worker's module load is not retried;
+// fetch-gate.js preloadScripts): a busy server then delays the menu instead of breaking every race
+else try{await preloadScripts(new URL('.',import.meta.url),['web/worker.js','web/render-worker.js']).catch(e=>console.warn(e));
+  runner=new RaceRunner({canvas:$('game'),touchRoot:$('touch-controls'),fpsElement:$('fps-counter'),settings:{...settings},
   // recomp: the edition's race files and their lists (source/edition.js); the race module is the same for both
-  urls:{data:new URL(edition().data,document.baseURI).href,index:edition().index,preload:edition().preload},cheats:new URLSearchParams(location.search).has('cheats')});}catch(error){console.error(error);message(t('raceCannotStart')+error.message);}
+  urls:{data:new URL(edition().data,document.baseURI).href,index:edition().index,preload:edition().preload,
+    ...(edition().share?{share:edition().share,shared:new URL('data/',document.baseURI).href}:{})},cheats:new URLSearchParams(location.search).has('cheats'),
+    // a check's test driver (?bot=keys, tools/check-representative.mjs): it only advises keys; the check presses them
+    bot:new URLSearchParams(location.search).get('bot')==='keys'});}catch(error){console.error(error);message(t('raceCannotStart')+error.message);}
+// recomp: the cogwheel's keys and gestures (race-runner.js), and a drawing size the GPU refused
+if(runner?.on){
+  runner.on('gear',()=>{if(!runner.active||mode!=='race'||raceMenu)return;settings.gear=settings.gear===false;storeSettings();message(t(settings.gear?'gearShown':'gearHidden'));});
+  runner.on('settings',openRaceSettings);
+  runner.on('busy',ms=>message(t('serverBusy',{seconds:Math.ceil(ms/1000)})));
+  runner.on('fallback',f=>{
+    if(f.restored){Object.assign(settings,f.restored);writeSettings(settings);if(moreSettingsDraft)Object.assign(moreSettingsDraft,f.restored);}
+    message(t('allocFallback',{width:f.failed.width,height:f.failed.height,msaa:f.failed.samples?f.failed.samples+'×':t('off')}));
+  });
+}
 const params=new URLSearchParams(location.search);
 // recomp: ?drive=N starts a QuickRace in country N with the saved character, difficulty and race type (the JS port's
 // ?drive=N); ?track=N (the JS port's track viewer) does not exist here.

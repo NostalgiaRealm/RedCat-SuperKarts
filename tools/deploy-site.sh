@@ -56,8 +56,12 @@ esac
 live=$(ssh -o BatchMode=yes "$host" "sed -n 's/.*\"revision\": \"\\([0-9a-f]*\\)\".*/\\1/p' '$dest/build.json' 2>/dev/null" || true)
 echo "== On the server: revision ${live:-none}; this build: revision $rev${dry:+ (dry run)}"
 
-# --checksum: a rebuild gives every file a new time; only files whose content changed are sent
-opts=(-a --checksum --no-owner --no-group --chmod=D755,F644 --itemize-changes)
+# --checksum: a rebuild gives every file a new time; only files whose content changed are sent. --no-times: and the
+# others keep their time on the server, so nginx keeps their ETag and Last-Modified and a browser's partly cached
+# media and archives (If-Range) stay valid; with -a alone rsync copied the new time onto all ~1,450 unchanged files
+# and every validator changed with each deploy (docs/functional-parity.md U1). A file that is sent gets the time of
+# the upload, so its validators change as they must.
+opts=(-a --no-times --checksum --no-owner --no-group --chmod=D755,F644 --itemize-changes)
 echo "== 1. Uploading everything but the page"
 rsync "${opts[@]}" ${dry:+"$dry"} --exclude /index.html --exclude /index.html.gz --exclude /build.json "$site/" "$host:$dest/" | grep -c '^[<>]f' | sed 's/^/   files sent or to send: /' || true
 echo "== 2. The page (the switch)"

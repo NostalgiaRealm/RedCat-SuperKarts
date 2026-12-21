@@ -16,7 +16,9 @@
 //     (docs/intentional-differences.md, Input device);
 //   on the finish and game-over screens (race phase 3 and 6) A is Enter (the JS port's pad Enter, input.js:149, which
 //     its result gate takes, native-race-lifecycle.js:11);
-//   while flying (free flight, source/host/free-flight.js) LB up and RB down: Space and C (its input.js:152).
+//   while flying (free flight, source/host/free-flight.js) LB up and RB down: Space and C (its input.js:152);
+//   recomp (2.2.0): Y pressed in the game's pause opens the port's settings (onSettings: the cogwheel's, AGENTS.md),
+//     where Y does nothing for the game.
 // B, the stick and the D-pad answer the game's loops only with a new press, as the JS port's menu keys come from
 // lastPadButtons edges (input.js:157-165): B held for braking as the requester opens does not answer it "nee".
 // A pad that was driving and goes away pauses the race, as the JavaScript reconstruction does: onLost (the race
@@ -50,7 +52,8 @@ export class Gamepads {
    * shared: SharedInput; state(): { waiting, pauseKind, phase, flying, focus } of the game (focus: the runner's focus
    * pause is on); focus: the quit requester's RequesterFocus (requester-focus.js), shared with the keyboard.
    */
-  constructor(shared, state, { deadzone = 0.18, keys = DEFAULT_KEYS, onLost = null, focus = null } = {}) {
+  constructor(shared, state, { deadzone = 0.18, keys = DEFAULT_KEYS, onLost = null, focus = null, onSettings = null } = {}) {
+    this.onSettings = onSettings;
     this.shared = shared;
     this.state = state;
     this.deadzone = deadzone;
@@ -130,7 +133,7 @@ export class Gamepads {
     const steer = Math.max(-1, Math.min(1, steerAxis - b(14) + b(15)));
     const resultScreen = phase === 3 || phase === 6;
     // new presses since the last poll
-    const held = { ...this.directions(pad), a: down(0), b: down(1) };
+    const held = { ...this.directions(pad), a: down(0), b: down(1), y: down(3) };
     const last = this.last;
     const fresh = (k) => held[k] && !last[k];
     const direction = ['up', 'down', 'left', 'right'].find(fresh);
@@ -153,6 +156,7 @@ export class Gamepads {
     else if (!down(9)) this.startInRequester = false;
     s.hold('pad', VK.P, down(9) && !this.startInRequester);
     s.hold('pad', VK.J, inPause && down(0));
+    if (inPause && fresh('y') && this.onSettings) this.onSettings();
     // B: N from a new press, in the requester and in a focus pause (not in a P pause: the JS port's back() does nothing
     // there, main.js:778)
     const bTakes = inRequester || (inPause && !!focus);

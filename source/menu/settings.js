@@ -1,19 +1,25 @@
 // Copied unchanged from the JavaScript reconstruction: ../RedCat Superkarts/source/settings.js at commit 5bfe0b62 (1.0.3).
 // Change it there first and copy it again; the recomp's menu keeps the JS port's code as it is.
+// recomp (2.2.0): the render scale runs 0.25x..5x in 0.25x stops (SCALE_STOPS, AGENTS.md "In-game settings for 3D
+// play"), where the JS port has 25..200 % in steps of 5; a value stored before goes to the nearest stop (scaleStop).
+// gear: the race's cogwheel is shown (F9 hides it). The JS port drops gear when it writes the settings (it shows again).
 export const DEFAULT_BINDINGS=Object.freeze({accelerate:'ArrowUp',brake:'ArrowDown',left:'ArrowLeft',right:'ArrowRight',bonus:'ControlLeft',handbrake:'AltLeft'});
 export const DEFAULT_DISPLAY_SETTINGS=Object.freeze({brightnessLight:true,bilinearFiltering:true,alphaBlending:true,particles:true});
 // Shipped Race.ini GAME_SETTINGS MX_VOLUME/FX_VOLUME, loaded by45ae70/42c320.
-export const DEFAULT_SETTINGS=Object.freeze({resolution:'auto',renderScale:100,msaaEnabled:false,msaaSamples:4,surfaceShadows:true,smoothEngineLights:true,showFps:false,freeFlight:false,music:1,effects:1,deadzone:0.18,touch:'auto',fullscreen:false,startInfo:true,controlType:0,bindings:DEFAULT_BINDINGS,display:DEFAULT_DISPLAY_SETTINGS});
+export const DEFAULT_SETTINGS=Object.freeze({resolution:'auto',renderScale:100,msaaEnabled:false,msaaSamples:4,surfaceShadows:true,smoothEngineLights:true,showFps:false,freeFlight:false,music:1,effects:1,deadzone:0.18,touch:'auto',fullscreen:false,startInfo:true,controlType:0,gear:true,bindings:DEFAULT_BINDINGS,display:DEFAULT_DISPLAY_SETTINGS});
 export const RESOLUTIONS=Object.freeze({'auto':null,'native':null,'640x480':[640,480],'800x600':[800,600],'1024x768':[1024,768],'1280x720':[1280,720],'1920x1080':[1920,1080],'2560x1440':[2560,1440],'3840x2160':[3840,2160]});
 const bounded=(v,a,b,d)=>typeof v==='number'&&Number.isFinite(v)?Math.min(b,Math.max(a,v)):d;
+export const SCALE_STOPS=Object.freeze(Array.from({length:20},(_,k)=>(k+1)*25));
+export const scaleStop=v=>typeof v==='number'&&Number.isFinite(v)?Math.min(500,Math.max(25,Math.round(v/25)*25)):100;
+export const scaleLabel=(percent,lang='nl')=>(percent/100).toLocaleString(lang==='de'?'de-DE':'nl-NL',{minimumFractionDigits:2,maximumFractionDigits:2})+'×';
 export function normalizeSettings(value={}) {
   if(!value||typeof value!=='object')value={};
   return {resolution:Object.hasOwn(RESOLUTIONS,value.resolution)?value.resolution:'auto',
-    renderScale:bounded(value.renderScale,25,200,100),music:bounded(value.music,0,1,1),
+    renderScale:scaleStop(value.renderScale),music:bounded(value.music,0,1,1),
     msaaEnabled:value.msaaEnabled===true,msaaSamples:[2,4,8].includes(value.msaaSamples)?value.msaaSamples:4,
     surfaceShadows:value.surfaceShadows!==false,smoothEngineLights:value.smoothEngineLights!==false,showFps:value.showFps===true,freeFlight:value.freeFlight===true,
     effects:bounded(value.effects,0,1,1),deadzone:bounded(value.deadzone,0,.5,.18),
-    touch:['auto','on','off'].includes(value.touch)?value.touch:'auto',fullscreen:value.fullscreen===true,startInfo:value.startInfo!==false,controlType:[0,1,2].includes(value.controlType)?value.controlType:0,
+    touch:['auto','on','off'].includes(value.touch)?value.touch:'auto',fullscreen:value.fullscreen===true,startInfo:value.startInfo!==false,controlType:[0,1,2].includes(value.controlType)?value.controlType:0,gear:value.gear!==false,
     display:Object.fromEntries(Object.keys(DEFAULT_DISPLAY_SETTINGS).map(key=>[key,value.display?.[key]!==false])),
     // Native capture clears a key first; Escape can intentionally leave it
     // unbound, and OK persists that zero. Preserve an explicit empty binding.
@@ -56,7 +62,7 @@ export function renderDimensions({width,height,dpr=1,resolution='auto',renderSca
   let baseWidth,baseHeight;
   if(!preset){const ratio=surfacePixelRatio({width,height,dpr,resolution,autoPixels});baseWidth=Math.round(width*ratio);baseHeight=Math.round(height*ratio);}
   else{const fit=Math.min(preset[0]/width,preset[1]/height);baseWidth=Math.max(1,Math.round(width*fit));baseHeight=Math.max(1,Math.round(height*fit));}
-  const scale=bounded(renderScale,25,200,100)/100;
+  const scale=bounded(renderScale,25,500,100)/100;
   const factor=Math.min(scale,maxSize/baseWidth,maxSize/baseHeight);
   return {baseWidth,baseHeight,width:Math.max(1,Math.round(baseWidth*factor)),height:Math.max(1,Math.round(baseHeight*factor)),scale:factor,limited:factor<scale};
 }

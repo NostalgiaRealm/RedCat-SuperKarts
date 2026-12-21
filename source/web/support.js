@@ -3,8 +3,9 @@
 //   isolation  shared memory between the page, the game worker and the render worker (SharedArrayBuffer, Atomics.wait):
 //              only on a cross-origin isolated page, which the server makes with Cross-Origin-Opener-Policy: same-origin
 //              and Cross-Origin-Embedder-Policy: require-corp (docs/hosting.md)
-//   canvas     the race draws in the render worker on the page's canvas (canvas.transferControlToOffscreen)
-//   webgl2     WebGL 2 on an OffscreenCanvas (source/render/gl-renderer.js)
+//   webgl2     WebGL 2 on an OffscreenCanvas the render worker takes (canvas.transferControlToOffscreen;
+//              source/render/gl-renderer.js), or, where a browser has it only on the page (Playwright's Linux WebKit,
+//              GNOME Web, Safari before 17), on the page's own canvas (drawsOnPage; race-runner.js PageRenderThread)
 //   wasm       the module's WebAssembly features: sign extension (i32.extend8_s/16_s), bulk memory (memory.copy, fill;
 //              a DataCount section) and exported mutable globals (the registers g_*; tools/recomp/wasmgen.py), checked by
 //              validating a module of a few bytes that uses each
@@ -24,6 +25,27 @@ const PROBE = new Uint8Array([
   0x0b,
 ]);
 
+/** A WebGL 2 context on a 1 x 1 canvas of the kind (given back at once). */
+function webgl2On(make) {
+  let gl = null;
+  try { gl = make()?.getContext('webgl2') || null; } catch (e) { gl = null; }
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+  return !!gl;
+}
+let offscreenKnown, pageKnown;
+function offscreenWebgl2() {
+  offscreenKnown ??= typeof HTMLCanvasElement !== 'undefined' && typeof HTMLCanvasElement.prototype.transferControlToOffscreen === 'function'
+    && typeof OffscreenCanvas === 'function' && webgl2On(() => new OffscreenCanvas(1, 1));
+  return offscreenKnown;
+}
+function pageWebgl2() {
+  pageKnown ??= typeof document !== 'undefined' && webgl2On(() => document.createElement('canvas'));
+  return pageKnown;
+}
+/** True where the race must draw on the page itself: WebGL 2 on the page, but not on an OffscreenCanvas a worker could
+ * take (race-runner.js PageRenderThread). */
+export function drawsOnPage() { return !offscreenWebgl2() && pageWebgl2(); }
+
 let known;
 export function unsupported() {
   if (known !== undefined) return known;
@@ -34,22 +56,11 @@ export function unsupported() {
   } else if (typeof WebAssembly !== 'object' || !WebAssembly.validate(PROBE)) {
     reason = 'wasm';
     detail = 'This browser\'s WebAssembly lacks sign extension, bulk memory or exported mutable globals, which the recompiled race uses.';
-  } else if (typeof HTMLCanvasElement === 'undefined' || typeof HTMLCanvasElement.prototype.transferControlToOffscreen !== 'function' || typeof OffscreenCanvas !== 'function') {
-    reason = 'canvas';
-    detail = 'This browser cannot hand a canvas to a worker (no transferControlToOffscreen or OffscreenCanvas), which is where the race draws.';
-  } else {
-    let gl = null;
-    try { gl = new OffscreenCanvas(1, 1).getContext('webgl2'); } catch (e) { gl = null; }
-    if (!gl) {
-      reason = 'webgl2';
-      let page = false;
-      try { page = !!document.createElement('canvas').getContext('webgl2'); } catch (e) { page = false; }
-      detail = page ? 'WebGL 2 works on the page but not on an OffscreenCanvas, which is where the race draws. The page is cross-origin isolated; the server is not the cause.'
-        : 'This browser gives no WebGL 2 context at all (the graphics chip is blocked or WebGL is switched off). The page is cross-origin isolated; the server is not the cause.';
-    } else {
-      const lose = gl.getExtension('WEBGL_lose_context');
-      if (lose) lose.loseContext();
-    }
+  } else if (!offscreenWebgl2() && !pageWebgl2()) {
+    // the race draws on an OffscreenCanvas in the render worker, or, where only the page has WebGL 2, on the page
+    // (drawsOnPage): neither has it
+    reason = 'webgl2';
+    detail = 'This browser gives no WebGL 2 context at all (the graphics chip is blocked or WebGL is switched off). The page is cross-origin isolated; the server is not the cause.';
   }
   known = reason ? { reason, detail } : null;
   return known;

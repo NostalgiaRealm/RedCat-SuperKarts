@@ -304,6 +304,8 @@ export class GLRenderer {
    */
   resize(w, h, samples = this.samples || 0) {
     const gl = this.gl;
+    // errors from before are not this allocation's (returned: false when the GPU refused it, render-worker.js)
+    for (let n = 0; n < 32 && gl.getError() !== gl.NO_ERROR; n++);
     w = Math.max(1, Math.round(w));
     h = Math.max(1, Math.round(h));
     samples = this.chooseSamples(samples | 0);
@@ -344,6 +346,14 @@ export class GLRenderer {
     this.yr = Math.max(1, (4 / 3) / a);
     this.updateWideClip();
     this.shownFrame = null;
+    // Allocated? Out of GPU memory shows as OUT_OF_MEMORY or an incomplete buffer (the last one stays bound, as before).
+    const error = gl.getError();
+    let complete = true;
+    for (const t of [...this.screens, this.display, ...(this.resolve ? [this.resolve] : [])]) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, t.fbo);
+      if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) complete = false;
+    }
+    return complete && error !== gl.OUT_OF_MEMORY && !gl.isContextLost();
   }
 
   /** The clip mapping of the world's draws: the game's, widened by xr or heightened by yr. */
@@ -653,6 +663,8 @@ export class GLRenderer {
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          // (the program first: before a race's first draw none is current, and a uniform then has nowhere to go)
+          gl.useProgram(this.program);
           gl.uniform1i(this.u.uTex, 0);
           this.rect2d(c[k + 1] !== 0, c[k + 2], c[k + 3], c[k + 4], c[k + 5], 1, 0);
           k += 10; break;

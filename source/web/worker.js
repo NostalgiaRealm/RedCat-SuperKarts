@@ -15,16 +15,20 @@
 // fails posts 'crash' and the next one still starts from scratch.
 //
 // Page -> this worker:
-//   { t: 'init', ctrl, input, port, baseUrl, urls? }          once: shared memory, the frame port, where files are
+//   { t: 'init', ctrl, input, port, baseUrl, urls?, gate? }   once: shared memory, the frame port, where files are
+//       (gate: the page's download gate state, source/web/fetch-gate.js share: a refusal here pauses the page's too)
 //       urls (relative to baseUrl; the same on the development server, the website and the desktop app): game ('game/',
 //       rcskspel.wasm, .meta.json, .codemap.bin), data ('data/', the game's files), index ('game/files.json', every file
 //       with its size and the archives read by byte ranges), preload ('game/preload.json', per race what it reads,
-//       fetched before it starts; the rest is fetched when first read)
+//       fetched before it starts; the rest is fetched when first read); share and shared (an edition that reads files and
+//       archive pieces from the Dutch data/: game/de/share.json and data/, source/web/game-files.js)
 //   { t: 'race', race, config, save, settings, keys, fixed }   a race: config { country, character, difficulty,
 //       raceType }, save { bestTimes, playerPosition }, settings (rcsk.settings.v1), keys (the bound virtual keys
 //       { accelerate, brake, left, right, bonus, handbrake }), fixed (development: a fixed clock and date)
 //   { t: 'preload' }                                           fetch the module and the files now (optional)
+//   { t: 'kept' }                                              for checks: { t: 'kept', spans } (GameFiles.keptDigest)
 // This worker -> page:
+//   { t: 'busy', ms }   a download waits ms for a server that refused it (429, 503: the page tells the player)
 //   { t: 'progress', race, stage: 'files'|'boot', percent }, { t: 'loaded', race, ms, fetched, cached, requests },
 //   { t: 'running', race, volumes: { music, effects } } (race.ini's levels after boot, live-volume.js), { t: 'stats', ... } (twice a second), { t: 'audio', list }, { t: 'log', s },
 //   { t: 'messagebox', caption, text }, { t: 'exit', race, code, files (GameFiles.stats), raceIni }, { t: 'crash', race, message, stack }
@@ -37,12 +41,14 @@ import { drivable, readKeys, writeGameKeys, gameKeys, stuckInput } from '../inpu
 import { JOY_CENTRE } from '../input/shared-input.js';
 import { LiveVolume } from '../host/live-volume.js';
 import { GameFiles } from './game-files.js';
+import { fetchOk as gateFetch, share, onServerBusy } from './fetch-gate.js';
+import { TestBot } from '../host/bot.js';
 
 const TICK_MS = 25;
 const post = (msg, transfer) => self.postMessage(msg, transfer || []);
 const sleepCell = new Int32Array(new SharedArrayBuffer(4));
 const sleep = (ms) => { if (ms > 0) Atomics.wait(sleepCell, 0, 0, ms); };
-const DEFAULT_URLS = { game: 'game/', data: 'data/', index: 'game/files.json', preload: 'game/preload.json' };
+const DEFAULT_URLS = { game: 'game/', data: 'data/', index: 'game/files.json', preload: 'game/preload.json', shared: 'data/' };
 const DEFAULT_KEYS = { accelerate: 0x26, brake: 0x28, left: 0x25, right: 0x27, bonus: 0x11, handbrake: 0x12 };
 
 let page = null;            // { ctrl, input, port, url(name) }
@@ -50,9 +56,10 @@ let page = null;            // { ctrl, input, port, url(name) }
 const kept = { module: null, files: null };
 let busy = Promise.resolve();
 
+// the module and the lists through the download gate; a host's HTML page in their place is no answer
+const notHtml = (r) => !/text\/html/i.test(r.headers.get('Content-Type') || '');
 async function fetchOk(url, how) {
-  const r = await fetch(url);
-  if (!r.ok) throw new Error(`${url}: ${r.status} ${r.statusText}`);
+  const r = await gateFetch(url, undefined, { accept: notHtml });
   return r[how]();
 }
 
@@ -65,9 +72,13 @@ function module() {
       fetchOk(page.url('game', 'rcskspel.wasm'), 'arrayBuffer').then((b) => WebAssembly.compile(b)),
       fetchOk(page.url('index'), 'json'),
       // without the lists every first read is fetched while the game waits: slower, not wrong
-      fetch(page.url('preload')).then((r) => (r.ok ? r.json() : null)).catch(() => null),
-    ]).then(([meta, codeMap, wasm, manifest, preload]) => {
-      kept.files = new GameFiles((name) => page.url('data', encodeURIComponent(name)), manifest, preload);
+      gateFetch(page.url('preload'), undefined, { accept: notHtml }).then((r) => r.json()).catch(() => null),
+      // an edition that reads files shared with the Dutch one from data/ (game/de/share.json): without its map it cannot
+      // be put together, so a failure here fails the race (its own files hold only what the Dutch ones lack)
+      page.urls.share ? fetchOk(page.url('share'), 'json') : null,
+    ]).then(([meta, codeMap, wasm, manifest, preload, share]) => {
+      kept.files = new GameFiles((name) => page.url('data', encodeURIComponent(name)), manifest, preload,
+        share ? { share, sharedUrl: (name) => page.url('shared', encodeURIComponent(name)) } : {});
       return { meta, codeMap, wasm };
     });
     kept.module.catch(() => { kept.module = null; });
@@ -99,6 +110,7 @@ async function runRace(d) {
   // the menu's music and effects levels (CTRL.VOLUME) as the race starts: the handoff writes them; a later change goes
   // into the running race (source/host/live-volume.js)
   const volume = new LiveVolume(Atomics.load(ctrl, CTRL.VOLUME));
+  let bot = null, botWant = '';
   Atomics.store(ctrl, CTRL.TICKS, 0);
   Atomics.store(ctrl, CTRL.PHASE, -1);
   Atomics.store(ctrl, CTRL_WAITING, 0);
@@ -397,6 +409,17 @@ async function runRace(d) {
       shape();
       soundUs();
       const going = race.tick(TICK_MS / 1000);
+      // a check's test driver (?bot=keys; source/host/bot.js): the keys it would hold, posted when they change
+      if (Atomics.load(ctrl, CTRL.OPTIONS) & OPT.BOT) {
+        bot ||= new TestBot(race.m);
+        // with the race's place (0x53be60, 0 = first) and laps done (0x53ba18), for a check that ends the race there
+        const want = bot.keys().join(' ') + '|' + race.m.i32[0x53be60 >> 2] + '|' + race.m.i32[0x53ba18 >> 2];
+        if (want !== botWant) {
+          botWant = want;
+          const [keys, place, laps] = want.split('|');
+          post({ t: 'bot', keys: keys ? keys.split(' ') : [], place: +place, laps: +laps });
+        }
+      }
       Atomics.store(ctrl, CTRL_WAITING, 0);
       Atomics.store(ctrl, CTRL.PAUSE_KIND, 0);
       flushAudio();
@@ -453,13 +476,17 @@ self.onmessage = (e) => {
     const urls = { ...DEFAULT_URLS, ...(d.urls || {}) };
     page = {
       ctrl: new Int32Array(d.ctrl), input: new Int32Array(d.input), port: d.port,
-      url: (kind, name) => new URL(urls[kind] + (name || ''), base).href,
+      url: (kind, name) => new URL(urls[kind] + (name || ''), base).href, urls,
     };
+    if (d.gate) share(d.gate);
+    onServerBusy((ms) => post({ t: 'busy', ms }));
   } else if (d.t === 'preload') {
     busy = busy.then(async () => {
       await module();
       await filesFor(-1, { country: 0, raceType: 0, character: 0 }, () => {});
     }).catch((err) => post({ t: 'log', s: 'preload: ' + (err && err.message ? err.message : err) }));
+  } else if (d.t === 'kept') {
+    (kept.files ? kept.files.keptDigest() : Promise.resolve([])).then((spans) => post({ t: 'kept', spans }), (err) => post({ t: 'kept', spans: [], error: String(err) }));
   } else if (d.t === 'race') {
     // one race at a time; the next waits for this one to end
     busy = busy.then(() => runRace(d)).catch((err) => crash(d.race, err));

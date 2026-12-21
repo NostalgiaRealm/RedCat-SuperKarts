@@ -1,11 +1,10 @@
 name: macOS release packages
 
-# The JS port's workflow (1.0.x) for the recomp. The packages carry the built website (dist/site, npm run package),
-# and that cannot be built from the checkout: the original game files (data/, rcs.img alone ~180 MB) are not in git.
-# So the release process uploads the same dist/site the Linux and Windows packages were built from to the draft
-# release as RedCat-SuperKarts-<version>-site.tar.gz (with its .sha256), and this workflow packages that archive.
-# The afterPack check (tools/verify-desktop-package.mjs) writes the site's gameTreeSha256; it must equal the one of
-# the Linux build (integrity-linux-x64.json), so every platform ships the same game. docs/building.md has the steps.
+# The JS port's workflow (1.0.x) for the recomp. The packages carry the built website (dist/site). Since 2.2.0 the
+# original game files are in git (game-data/, restored and checked by npm ci), so the runner builds the site from the
+# tag itself (npm run package, as on Linux). The afterPack check (tools/verify-desktop-package.mjs) writes the site's
+# gameTreeSha256; it must equal the one of the Linux build (integrity-linux-x64.json), so every platform ships the
+# same game. docs/building.md has the steps.
 
 on:
   workflow_dispatch:
@@ -76,19 +75,12 @@ jobs:
           assert.match(process.env.RCSK_GAME_TREE,/^[0-9a-f]{64}$/);
           JS
           gh release view "$RCSK_RELEASE_TAG" --repo "$GITHUB_REPOSITORY"
-      - name: Download and check the built site
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          version="${RCSK_RELEASE_TAG#v}"
-          mkdir -p work dist
-          gh release download "$RCSK_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --dir work \
-            --pattern "RedCat-SuperKarts-$version-site.tar.gz" --pattern "RedCat-SuperKarts-$version-site.tar.gz.sha256"
-          (cd work && shasum -a 256 -c "RedCat-SuperKarts-$version-site.tar.gz.sha256")
-          tar -xzf "work/RedCat-SuperKarts-$version-site.tar.gz" -C dist
-          test -f dist/site/index.html && test -f dist/site/build.json
-      - name: Install locked dependencies
+      - name: Install locked dependencies and restore the game files
         run: npm ci
+      - name: Build the site from the tag
+        run: |
+          npm run package
+          test -f dist/site/index.html && test -f dist/site/build.json
       - name: Create DMG and ZIP packages with ad-hoc signing
         run: |
           npx --no-install electron-builder --mac "--$RCSK_BUILD_ARCH" --publish never \

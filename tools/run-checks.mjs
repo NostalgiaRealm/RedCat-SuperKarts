@@ -79,6 +79,10 @@ const CHECKS = [
   { name: 'check-menu', group: 'browser', min: 10, args: ['tools/checks/menu/check-menu.mjs'] },
   { name: 'check-menu-real', group: 'browser', min: 10, env: { REAL_RUNNER: '1' }, args: ['tools/checks/menu/check-menu.mjs', DEV, join(LOGS, 'menu-real')] },
   { name: 'check-menu-race', group: 'browser', min: 15, args: ['tools/check-menu-race.mjs'] },
+  { name: 'check-gear', group: 'browser', min: 10, args: ['tools/check-gear.mjs'] },
+  // its own servers (4194, 4195): a limit of 30 requests per 5 s, then a German baseline through the shared files
+  { name: 'rate-limit', group: 'browser', min: 15, args: ['tools/check-rate-limit.mjs', '--limit', '30', '--json', relative(ROOT, join(LOGS, 'rate-limit.json'))] },
+  { name: 'rate-limit-de', group: 'browser', min: 15, args: ['tools/check-rate-limit.mjs', '--limit', '0', '--lang', 'de', '--json', relative(ROOT, join(LOGS, 'rate-limit-de.json'))] },
 ];
 const chosen = CHECKS.filter((c) => (!ONLY.length || ONLY.includes(c.name) || ONLY.includes(c.group)) && !SKIP.includes(c.name) && !SKIP.includes(c.group));
 if (process.argv.includes('--list')) {

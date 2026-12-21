@@ -2,7 +2,7 @@
 // foresaw fetched synchronously, and a server that ignores Range. fetch and XMLHttpRequest answered from a made-up file.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GameFiles } from '../source/web/game-files.js';
+import { GameFiles, answerProblem } from '../source/web/game-files.js';
 
 const PAGE = 16;
 const img = Uint8Array.from({ length: 200 }, (_, k) => (k * 7 + 3) & 0xff);       // 12.5 pages
@@ -12,16 +12,22 @@ const manifest = { base: 'data/', page: PAGE, ranged: ['big.img'], files: [['big
 const preload = { version: 1, page: PAGE, files: { common: ['one.dat'], country: { 1: ['two.dat'] } }, ranges: { 'big.img': { common: [[0, 2]], country: { 1: [[10, 3]] }, race: { '0.0.0': [[5, 1]] } } } };
 const bytesOf = { 'big.img': img, 'a.ini': ini, 'one.dat': dat, 'two.dat': dat };
 
-function server({ ignoreRange = false } = {}) {
+function server({ ignoreRange = false, files = bytesOf } = {}) {
   const log = [];
   const answer = (name, range) => {
-    const all = bytesOf[name];
-    if (range && !ignoreRange) { const [, a, b] = /bytes=(\d+)-(\d+)/.exec(range); log.push(`${name} ${a}-${b}`); return { status: 206, body: all.slice(Number(a), Number(b) + 1) }; }
+    const all = files[name];
+    if (!all) return { status: 404, body: new Uint8Array(0), headers: {} };
+    if (range && !ignoreRange) {
+      const [, a, b] = /bytes=(\d+)-(\d+)/.exec(range); log.push(`${name} ${a}-${b}`);
+      const end = Math.min(Number(b), all.length - 1);
+      return { status: 206, body: all.slice(Number(a), end + 1), headers: { 'content-range': `bytes ${a}-${end}/${all.length}` } };
+    }
     log.push(name);
-    return { status: 200, body: all.slice() };
+    return { status: 200, body: all.slice(), headers: {} };
   };
-  globalThis.fetch = async (url, init) => { const r = answer(url, init && init.headers && init.headers.Range); return { status: r.status, ok: true, statusText: '', arrayBuffer: async () => r.body.buffer }; };
-  globalThis.XMLHttpRequest = class { open(m, url) { this.url = url; } setRequestHeader(k, v) { this.range = v; } send() { const r = answer(this.url, this.range); this.status = r.status; this.response = r.body.buffer; } };
+  const headers = (h) => ({ get: (k) => h[k.toLowerCase()] ?? null });
+  globalThis.fetch = async (url, init) => { const r = answer(url, init && init.headers && init.headers.Range); return { status: r.status, ok: r.status < 400, statusText: '', headers: headers(r.headers), arrayBuffer: async () => r.body.buffer }; };
+  globalThis.XMLHttpRequest = class { open(m, url) { this.url = url; } setRequestHeader(k, v) { this.range = v; } send() { const r = answer(this.url, this.range); this.status = r.status; this.response = r.body.buffer; this.h = r.headers; } getResponseHeader(k) { return this.h[k.toLowerCase()] ?? null; } };
   return log;
 }
 
@@ -85,4 +91,48 @@ test('without lists every first read is fetched when it is read', async () => {
   vfs.ranged('big.img')(0, 4, out, 0);
   assert.deepEqual([...out], [...img.subarray(0, 4)]);
   assert.equal(log.at(-1), 'big.img 0-127');
+});
+
+test('a ranged answer must be the bytes asked for: 206 with that Content-Range and length, or 200 with the whole file', () => {
+  const f = { name: 'big.img', size: 200 };
+  assert.equal(answerProblem(f, [16, 32], 206, 'bytes 16-31/200', 16), null);
+  assert.match(answerProblem(f, [16, 32], 206, 'bytes 0-15/200', 16), /Content-Range/);
+  assert.match(answerProblem(f, [16, 32], 206, null, 16), /Content-Range/);
+  assert.match(answerProblem(f, [16, 32], 206, 'bytes 16-31/200', 10), /10 bytes/);
+  assert.equal(answerProblem(f, [16, 32], 200, null, 200), null);
+  assert.match(answerProblem(f, [16, 32], 200, null, 1500), /1500 bytes/);           // an HTML page instead of the file
+  assert.match(answerProblem(f, null, 416, null, 0), /HTTP 416/);
+});
+
+// An edition that shares (tools/share-editions.mjs): its archive is put together from the Dutch archive and its delta.
+const nlImg = Uint8Array.from({ length: 160 }, (_, k) => (k * 13 + 1) & 0xff);
+const deImg = new Uint8Array(200);
+deImg.set(nlImg.subarray(0, 60), 0); deImg.set([9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9, 9], 60); deImg.set(nlImg.subarray(60, 160), 100);
+const delta = deImg.subarray(60, 100).slice();
+const share = { version: 1, files: { 'one.dat': 'one-nl.dat' }, archives: { 'big.img': { size: 200, from: 'nl.img', fromSize: 160, delta: 'big.img.delta', deltaSize: 40, segments: [[0, 60, 0, 0], [60, 40, 1, 0], [100, 100, 0, 60]] } } };
+const shared = { 'de/big.img.delta': delta, 'de/a.ini': ini, 'de/two.dat': dat, 'nl/nl.img': nlImg, 'nl/one-nl.dat': dat };
+
+test('a shared archive comes from the Dutch archive and the delta; a shared file from the Dutch folder', async () => {
+  const log = server({ files: shared });
+  const deManifest = { ...manifest, files: [['big.img', 200], ['a.ini', ini.length], ['one.dat', dat.length], ['two.dat', dat.length]] };
+  const files = new GameFiles((n) => 'de/' + n, deManifest, preload, { share, sharedUrl: (n) => 'nl/' + n });
+  await files.prepare({ country: 1 });
+  assert.ok(log.includes('nl/one-nl.dat') && !log.some((x) => x.startsWith('de/one.dat')));
+  assert.ok(log.some((x) => x.startsWith('nl/nl.img ')));         // the listed pages 0-1 and 10-12: Dutch segments only
+  const out = new Uint8Array(200);
+  files.vfs().ranged('big.img')(0, 200, out, 0);                  // the rest: synchronously, across all three segments
+  assert.deepEqual([...out], [...deImg]);
+  assert.ok(log.some((x) => x.startsWith('de/big.img.delta ')));
+});
+
+test('a shared archive from a server that ignores Range: each source comes whole once', async () => {
+  const log = server({ files: shared, ignoreRange: true });
+  const deManifest = { ...manifest, files: [['big.img', 200], ['a.ini', ini.length], ['one.dat', dat.length], ['two.dat', dat.length]] };
+  const files = new GameFiles((n) => 'de/' + n, deManifest, null, { share, sharedUrl: (n) => 'nl/' + n });
+  const out = new Uint8Array(200);
+  files.vfs().ranged('big.img')(0, 200, out, 0);
+  files.vfs().ranged('big.img')(30, 100, out, 0);
+  assert.deepEqual([...out.subarray(0, 100)], [...deImg.subarray(30, 130)]);
+  assert.equal(log.filter((x) => x === 'nl/nl.img').length, 1);
+  assert.equal(log.filter((x) => x === 'de/big.img.delta').length, 1);
 });

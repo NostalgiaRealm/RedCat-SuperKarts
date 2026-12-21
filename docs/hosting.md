@@ -19,9 +19,9 @@ npm run package:check
 `npm run package` (`tools/package.mjs`, a few seconds) writes `dist/site/` and copies the three nginx files next to it
 (`dist/nginx-redcatsuperkarts*.conf`). `npm run package:check` (`tools/package-check.mjs`, about two minutes; add
 `--firefox` to try Playwright's Firefox too) serves that folder below `/redcatsuperkarts/` with the headers of those
-files and uses it as a browser would; see "Checked" at the end. Both read the original game files from the CD copy and
-the installation copy inside the JavaScript port's folder (`SUPERKARTS_DISC`, `SUPERKARTS_DATA` name others;
-`tools/game-data.mjs`) and write only under `dist/` and `evidence/package/`.
+files and uses it as a browser would; see "Checked" at the end. Both read the original game files from `game-data/`,
+which `npm ci` restores from the repository (`tools/game-data-store.mjs`; `SUPERKARTS_DISC` and `SUPERKARTS_DATA` read
+a CD or installation copy instead, `tools/game-data.mjs`), and write only under `dist/` and `evidence/package/`.
 
 Before packaging, when they are out of date:
 
@@ -40,14 +40,22 @@ Before packaging, when they are out of date:
 site/
 ├── index.html, build.json    the page; what was built (revision, date, sizes)
 ├── app/<revision>/
-│   ├── source/               the scripts and style sheets of the page, the game worker and the render worker
-│   └── game/                 rcskspel.wasm (the recompiled race), its tables, files.json, preload.json
-├── assets/                   the menu's art, voices, intro and reward movies, help, touch art
-└── data/                     the original game files the race reads (89), and index.json (their names and sizes)
+│   ├── source/               the page's style sheet and its scripts as bundles: chooser.js, main.js (the menu),
+│   │                         web/worker.js (the game worker), web/render-worker.js, and chunks/ (code they share)
+│   └── game/                 rcskspel.wasm (the recompiled race), its tables, files.json, preload.json; de/: the
+│                             German edition's lists and share.json
+├── assets/, assets-de/       the menu's art, voices, intro and reward movies, help, touch art; Dutch and German
+├── data/                     the original game files the race reads (89), and index.json (their names and sizes)
+└── data-de/                  what the German edition does not share with data/ (9 files, 59.0 MB)
 ```
 
-918 files, 366.8 MB (app 4.6 MB, assets 173.9 MB, data 188.2 MB), plus 157 `.gz` copies. Every URL in it is relative:
-it works below any folder.
+2.2.0: 1,367 files, 641.3 MB (app 4.5 MB in 19 files, assets 173.9 MB, data 188.2 MB, assets-de 215.6 MB, data-de
+59.0 MB), plus 127 `.gz` copies. Every URL in it is relative: it works below any folder.
+
+- **The scripts are bundled** (2.2.0, esbuild in `tools/package.mjs`): the page asks for 9 script files, not about 70.
+  A browser fetches a script import once and never waits for a server that refused it, so on a host that limits
+  requests the unbundled page stayed blank (see "Hosts that limit requests"). The development server keeps the
+  separate files.
 
 - **`app/<revision>/`**: twelve hex digits made from the content of everything below it. Another script or another
   game module gives another folder name and `index.html` names its own, so a browser never combines the files of two
@@ -102,6 +110,102 @@ What a race fetches (headless Chromium on the packaged site, `npm run package:ch
 A race reads 22 to 30 MB of the original files (`evidence/loading/preload-summary.json`): `rcs.img` 19 to 26 MB of it,
 uncompressible by `gzip_static` because it is read by ranges (as its members, about 40% smaller gzipped; a possible
 next step is the archive's members as separate packed files). The JavaScript port's race needs about 15 MB gzipped.
+
+## The German edition's files
+
+The German disc's race files are the Dutch ones apart from the voices, the HUD art and texts and two values of
+`track.ini`: 80 of its 89 files are byte for byte Dutch ones, and its `rcs.img` (182.7 MB) holds 123.8 MB of members the
+Dutch `rcs.img` holds too, at other offsets (compared member by member through the archives' indexes `rcs.ind` and
+`rc.ind`, by SHA-256). `tools/share-editions.mjs` writes `public/game/de/share.json`: which German file is which Dutch
+one, and for each archive its segments (a German byte range, read from the Dutch archive at an offset or from the
+German delta). `data-de/` then holds only the German disc's own bytes:
+
+| | German race files | Stored in `data-de/` | Read from `data/` |
+|---|---|---|---|
+| Whole files | 87 files, 14.6 MB | 7 files, 0.2 MB | 80 files, 14.5 MB |
+| `rcs.img` | 182.7 MB | `rcs.img.delta` 58.8 MB | 123.8 MB |
+| `rc.img` | 1.6 MB | `rc.img.delta` 2 bytes | 1.6 MB |
+| All | 208,484,306 bytes (198.8 MB) | 61,854,379 bytes (59.0 MB, 29.7 %) | 146,629,927 bytes (139.8 MB, 70.3 %) |
+
+The website and each desktop package are 139.8 MB smaller than with a full German copy. The browser reads a German
+archive range as one request per source (pieces of one source less than 64 KB apart together), checks every answer
+(`source/web/game-files.js`), and keeps what it read as the German archive's pages, so the game reads the German disc's
+bytes. Every package rebuilds both German archives from `data/` and the deltas and compares them with the German disc's
+SHA-256 (`tools/package-check.mjs`), and a German race compares every byte it kept with the German files
+(`tools/check-rate-limit.mjs --lang de`). The menu's assets were already shared in 2.1.0 (`public/assets-de/shared.json`:
+a path the German menu does not have is the Dutch one); 11 small files (0.1 MB) remain the same under other names.
+
+## Hosts that limit requests
+
+Shared hosting often answers HTTP 429 (or 503) when one visitor makes too many requests in a short time. Since 2.2.0
+the game waits instead of breaking (`source/web/fetch-gate.js`):
+
+- **One gate for the page and both workers** (shared memory): a 429 or 503 pauses every download together, for
+  `Retry-After` (seconds or a date) or else 1, 2, 4, 8, 16 and 30 s, 40 tries at most. The menu shows "waiting for
+  the server" in the game's language. When it gives up, the menu names the file and status and stays usable; the next
+  race start tries again.
+- **Every answer is checked** before use: the status, for a range the exact `Content-Range` and length, a whole `200`
+  only with the file's size; an HTML page (a host's error or login page sent as `200`) is never taken for a game file.
+- **Routes covered:** the game module and its tables, the file lists, the original game files (whole, by ranges and
+  the game thread's synchronous reads), the German share map, the menu's INI and JSON files, help, the menu's voices
+  (`<audio>`), pictures (`<img>`, asked again up to 3 times) and movies (`<video>`, resumed where it was), and the
+  scripts: the package bundles them and the page fetches each bundle's files through the gate before it imports them
+  or starts a worker (`source/bundles.json`), because a browser loads a script import once and never waits.
+- **Routes that do not wait:** `index.html`, the style sheet, `chooser.js` and its two chunks (loaded before any code
+  runs: 5 requests, and the icon), and the pictures the style sheet names (the message box frame and the touch buttons' art); a
+  refused one shows as a missing picture until the page is opened again.
+
+Measured with `tools/check-rate-limit.mjs` on the packaged site (a local proxy that refuses past a limit; never run
+against a real host), headless Chromium with an empty cache, a QuickRace in Nederland finished and saved, then a
+QuickRace in Duitsland:
+
+| Run (2.2.0 package) | Main menu | Cold start to playable race | + level change | Refused | Race on screen after |
+|---|---|---|---|---|---|
+| No limit, Dutch | 33 requests | 180 | 237 | 0 | 16 s |
+| No limit, German | 35 | 203 | 271 | 0 | 16 s |
+| 30 per 5 s, 429, no `Retry-After` | 40 | 251 | 319 | 83 | 50 s |
+| 30 per 5 s, 429, `Retry-After: 2` | 42 | 238 | 302 | 67 | 45 s |
+| 30 per 5 s, 503 | 46 | 259 | 328 | 91 | 42 s |
+| 30 per 5 s, 429, German | | 307 | 393 | 122 | 46 s |
+| Every request refused for 90 s from the race start | 33 | 218 | 274 | 38 | the start reports `rcskspel.wasm: HTTP 429` after 65 s, the menu stays usable, the next start plays |
+
+In each run every byte the game kept equals the original files (Dutch, or the German files put together from the
+share), the race drives with sound, the result is saved and the level change loads. 2.1.0 on the same 30 per 5 s
+limit (429) never showed the main menu: 7 of the first 37 requests were script modules, which a browser loads once
+and does not ask again, so the page stayed blank after 240 s. Counted with refusals; a refused request is asked again, so a lower limit means a slower start, not a
+broken one. **A host can raise the limit for the game's folder** (or exempt `app/`, `data/` and `data-de/`): the
+cold start makes about 180 requests (Dutch) in about 15 s.
+
+## On a server of your own
+
+Anyone can host the whole browser build: both languages, every script, the game module and all media are in
+`dist/site/`, and it needs no service of this site, no account and no original CD. A copy keeps its own saves (the
+browser's `localStorage` of its own origin).
+
+1. **Build it** from a clone of the release tag ([`building.md`](building.md#from-a-clone-of-the-release-tag)):
+   `npm ci` (restores and checks the original game files in `game-data/`), then `npm run package` and
+   `npm run package:check`.
+2. **Upload the content of `dist/site/`** to one folder of the web server, at a site's root or below any path (every
+   URL in it is relative). Upload a new version as a whole: `app/<revision>/` is new with every build, and
+   `index.html`, `index.html.gz` and `build.json` go last and together (nginx sends `index.html.gz` without comparing it
+   with `index.html`). Keep the old `app/<revision>/` for a day, for pages still open.
+3. **The server must send:**
+
+| What | Why |
+|---|---|
+| HTTPS (or `http://localhost`) | The page needs a secure context for shared memory and module workers |
+| `Cross-Origin-Opener-Policy: same-origin` and `Cross-Origin-Embedder-Policy: require-corp` on every answer, at least on the page and the scripts | The page and its two workers share memory, which a browser allows only on an isolated page. Without them no race starts; the page says so |
+| `Content-Type`: `application/wasm` for `.wasm`, `application/json`, `text/javascript` or `application/javascript` for `.js`, `text/css`, `audio/wav` for `.wav`, `video/mp4` for `.mp4` | The module is compiled while it downloads only as `application/wasm`; scripts must be served as JavaScript |
+| Byte ranges (`Range: bytes=a-b` answered `206` with `Content-Range`, `416` past the end) for `data/` and `data-de/` | The race reads `rcs.img`, `rc.img` and the German deltas by ranges. A server that answers `200` with the whole file still works, but sends 180 MB |
+| No compression of `data/*.img`, `data-de/*.delta`, `.wav` and `.mp4` | Read by ranges: compressed answers to a range are refused by the game |
+| `Cache-Control`: `app/`, `data/`, `data-de/` a year, `immutable`; `assets/`, `assets-de/` a day; the rest (`index.html` first) `no-cache` | Every release has a new `app/<revision>/`, and the game files never change under their names. Keep validators (`ETag`, `Last-Modified`) only for identical bytes |
+| Optional: the `.gz` copies next to the files to a browser that takes gzip (nginx `gzip_static`) | The module goes from 3.8 to 0.6 MB |
+
+`docs/nginx-selfhost.conf` (also in `dist/` after packaging) is a complete nginx server block for a path such as
+`/superkarts/`: replace the folder, the path and the host name. `tools/check-selfhost.mjs` serves a copy of
+`dist/site/` alone, from a temporary folder outside the project, with that file through the nginx installed here, and
+plays it in a fresh browser profile (see "Checked"). Another server works when it sends the table above; for Apache,
+`mod_headers` for the two isolation headers, `AddType application/wasm .wasm`, and no `mod_deflate` for the archives.
 
 ## The server as it is, and what changes
 
@@ -307,6 +411,20 @@ folder belongs to your account.
 
 ## Checked
 
+On 21 December 2026 (2.2.0), on the development machine:
+
+- **Another origin, a real nginx** (`node tools/check-selfhost.mjs`, `evidence/selfhost/result.json`, 15 of 15): a copy
+  of `dist/site/` under `/superkarts/` served by nginx 1.22.1 with [`nginx-selfhost.conf`](nginx-selfhost.conf) as it
+  is (only the paths and a local port put in): `nginx -t` takes it; the redirect, COOP/COEP, `no-cache` on the page,
+  `application/wasm` kept for good, `.gz` to a client that takes it, the MIME types of JSON, scripts, WAV and MP4 (by
+  ranges), `assets/` kept a day, `data/rcs.img` and `data-de/rcs.img.delta` by exact 206 ranges (not packed), 416
+  beyond the end, 404 for a dotfile and a missing file. Then a fresh Chromium profile through it, three times: Dutch
+  and German each with a QuickRace driven with sound, finished, saved, the page opened again (menu, save and settings
+  kept) and the next country loaded, every kept byte equal to the original files; and Dutch behind a 30 per 5 s limit
+  in front of nginx. nginx's own log: 816 requests, 314 archive ranges, no archive fetched whole, German files from
+  `data-de/`, nothing from this site.
+- **Request limits** (`tools/check-rate-limit.mjs`): the table under [Hosts that limit requests](#hosts-that-limit-requests).
+
 On 25 November 2026, on the development machine (`evidence/package/result.json`):
 
 - **The folder** (`npm run package:check`): the revision is its content's; every file the page, the scripts reachable
@@ -331,7 +449,8 @@ On 25 November 2026, on the development machine (`evidence/package/result.json`)
 
 Not checked:
 
-- **nginx** with the three files, and the real server. Steps 3 to 6 are how that gets checked.
+- **Apache, Caddy and hosted static services** (only nginx was run), and a host with TLS of its own (the local nginx
+  served plain HTTP on 127.0.0.1, which browsers treat as secure).
 - **A real network, a real GPU, phones, Safari.** The delay was a fixed 25 ms per answer on one machine. About 30 MB
   have to arrive before a first race starts.
 - **The desktop app** on this package (another check: `tools/desktop-check.mjs`, [`building.md`](building.md)).

@@ -5,12 +5,15 @@
 //           taken from assets/ (identical files are kept once)
 //   lang    shellang.ini's table (config.json 'ini/shellang.ini'.dutch / .german; _images beside it)
 //   data, index, preload  the race's files and their lists (source/web/worker.js urls; the module is shared)
+//   share   the files and archive pieces read from the Dutch data/ (tools/share-editions.mjs; 2.2.0)
 //   saves   the prefix of this edition's saves in localStorage: the Dutch ones keep the keys they always had (shared with
 //           the JS reconstruction at classic/), the German ones live apart (rcsk.de.*), as Alex keeps a save per language.
 //           The settings (rcsk.settings.v1: keys, volumes, display) are shared by both, as Alex's display settings are.
+import { fetchOk } from './web/fetch-gate.js';
+
 export const EDITIONS = Object.freeze({
   nl: { id: 'nl', name: 'Nederlands', html: 'nl', lang: 'dutch', assets: 'assets/', data: 'data/', index: 'game/files.json', preload: 'game/preload.json', saves: 'rcsk.' },
-  de: { id: 'de', name: 'Deutsch', html: 'de', lang: 'german', assets: 'assets-de/', data: 'data-de/', index: 'game/de/files.json', preload: 'game/de/preload.json', saves: 'rcsk.de.' },
+  de: { id: 'de', name: 'Deutsch', html: 'de', lang: 'german', assets: 'assets-de/', data: 'data-de/', index: 'game/de/files.json', preload: 'game/de/preload.json', share: 'game/de/share.json', saves: 'rcsk.de.' },
 });
 let current = EDITIONS.nl;
 let own = null;                 // null: every path is the edition's own; else the Set of paths taken from assets/
@@ -22,8 +25,8 @@ export async function useEdition(id) {
   own = null;
   if (current.assets !== 'assets/') {
     try {
-      const r = await fetch(current.assets + 'shared.json');
-      if (r.ok) { const j = await r.json(); own = new Set(Array.isArray(j) ? j : j.paths || j.shared || []); }
+      const r = await fetchOk(current.assets + 'shared.json', undefined, { accept: (x) => !/text\/html/i.test(x.headers.get('Content-Type') || '') });
+      const j = await r.json(); own = new Set(Array.isArray(j) ? j : j.paths || j.shared || []);
     } catch (e) { /* none: every path the edition's own */ }
   }
   document.documentElement.lang = current.html;

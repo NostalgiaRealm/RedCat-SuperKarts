@@ -281,8 +281,12 @@ try {
     await page.waitForSelector('.settings-form');
     await page.selectOption('#resolution', '1280x720');
     await page.locator('#scale').fill('150'); await page.locator('#scale').dispatchEvent('input');
-    await page.locator('#show-fps').check(); await page.locator('#msaa-enabled').check();
-    await page.selectOption('#msaa-samples', '8');
+    assert.equal(await page.locator('#scale-value').innerText(), '1,50×');
+    // 20 stops, 0.25x..5x (AGENTS.md "In-game settings for 3D play")
+    assert.deepEqual(await page.$$eval('#scale-stops option', (o) => o.map((x) => Number(x.value))), Array.from({ length: 20 }, (_, k) => (k + 1) * 25));
+    assert.deepEqual(await page.$$eval('#msaa option', (o) => o.map((x) => x.value)), ['0', '2', '4', '8']);
+    await page.locator('#show-fps').check();
+    await page.selectOption('#msaa', '8');
     await page.locator('#surface-shadows').uncheck();
     await page.locator('#free-flight').click();
     await page.locator('#deadzone').fill('25'); await page.locator('#deadzone').dispatchEvent('input');
@@ -298,7 +302,7 @@ try {
     const appliedBefore = await page.evaluate(() => window.__applied.length);
     await btn('btnOk').click(); await form('TFRMMAIN');
     const saved = await store('rcsk.settings.v1');
-    assert.deepEqual(Object.keys(saved).sort(), ['bindings', 'controlType', 'deadzone', 'display', 'effects', 'freeFlight', 'fullscreen', 'msaaEnabled', 'msaaSamples', 'music', 'renderScale', 'resolution', 'showFps', 'smoothEngineLights', 'startInfo', 'surfaceShadows', 'touch'].sort());
+    assert.deepEqual(Object.keys(saved).sort(), ['bindings', 'controlType', 'deadzone', 'display', 'effects', 'freeFlight', 'fullscreen', 'gear', 'msaaEnabled', 'msaaSamples', 'music', 'renderScale', 'resolution', 'showFps', 'smoothEngineLights', 'startInfo', 'surfaceShadows', 'touch'].sort());
     assert.deepEqual({ resolution: saved.resolution, renderScale: saved.renderScale, showFps: saved.showFps, msaaEnabled: saved.msaaEnabled, msaaSamples: saved.msaaSamples,
       surfaceShadows: saved.surfaceShadows, freeFlight: saved.freeFlight, deadzone: saved.deadzone, touch: saved.touch, controlType: saved.controlType, startInfo: saved.startInfo },
       { resolution: '1280x720', renderScale: 150, showFps: true, msaaEnabled: true, msaaSamples: 8, surfaceShadows: false, freeFlight: true, deadzone: 0.25, touch: 'on', controlType: 1, startInfo: false });

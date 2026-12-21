@@ -1,6 +1,6 @@
 # Plan
 
-Released as **2.0.0** on 2026-11-25 ([release notes](docs/releases/2.0.0.md)).
+Released as **2.0.0** on 2026-11-25 ([release notes](docs/releases/2.0.0.md)); latest **2.2.0** (2026-12-21, [release notes](docs/releases/2.2.0.md)).
 
 Goal: RedCat SuperKarts with the original race code (recompiled `rcskspel.dat`) and the JavaScript
 reconstruction's menu, saves and extra settings, released the way RedCat Spookkasteel 2.0.0 was. The JS
@@ -43,14 +43,19 @@ reconstruction (`../RedCat Superkarts`, 1.0.3) stays as it is until this one has
 
 ## Next actions
 
-1. Rick's test round on real devices (desktop, phone, pad), and his calls on where the JS port departs from the
-   original (see "Decisions open for Rick").
-2. The live cadence: the original's gate (a frame when GetTickCount has moved 25 ms, the measured elapsed
-   time as the step) instead of fixed 25 ms ticks, if Rick wants the measured variable step.
-3. Sound by ear against the original under Wine (start, countdown voices, engines, a lap), and the CRT rand
-   sequence of the first updates, which still differs from the JS reconstruction's model with real sample
-   lengths (`evidence/checks/start-*.txt`).
-4. The website: Rick's steps in `docs/hosting.md` (folder, nginx files, temporary address, switch); then real devices on it.
+Since 2026-12-20 a release is done when the shared checks, one representative event played for real, a smoke of
+the rest and the configurations in `AGENTS.md` ("Testing scope") pass with no crash, hang, softlock or progression
+blocker open. Full parity testing is not required and is done only when Rick asks for it. The 2.2.0 round is in
+[`docs/functional-parity.md`](docs/functional-parity.md).
+
+1. ~~Rick's test round on real devices~~: not required (testing scope); Android Chrome is part of each release's
+   configurations. Rick's calls on where the JS port departs from the original stay open (see below).
+2. The live cadence (the original's measured variable step instead of fixed 25 ms ticks): only if Rick wants it.
+3. ~~Sound by ear and the CRT rand sequence against the original under Wine~~: not required (testing scope); the
+   start-trace difference stays recorded in `evidence/checks/start-*.txt`.
+4. ~~The website steps in `docs/hosting.md`~~: done (live since 2.0.0; 2.2.0 adds self-hosting, request limits and the
+   German share).
+5. Milestone 9's comparison with the original under Wine: not required (testing scope).
 
 ## Decisions open for Rick
 

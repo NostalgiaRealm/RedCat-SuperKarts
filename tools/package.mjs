@@ -27,6 +27,8 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import { createHash } from 'node:crypto';
 import { ROOT, raceFiles, RANGED } from './game-data.mjs';
+import { buildSync } from 'esbuild';
+import { spawnSync } from 'node:child_process';
 
 const args = process.argv.slice(2);
 const opt = (n, d) => { const k = args.indexOf('--' + n); return k >= 0 ? args[k + 1] : d; };
@@ -64,7 +66,7 @@ const put = (rel, data) => { const to = path.join(SITE, rel); fs.mkdirSync(path.
 const copy = (from, rel) => { const to = path.join(SITE, rel); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.copyFileSync(from, to, fs.constants.COPYFILE_FICLONE); fs.chmodSync(to, 0o644); written.push([rel, fs.statSync(to).size]); };
 
 // --- the game files' list must be the files that go out ----------------------------------------------------------
-const { files: dataFiles, disc } = raceFiles();
+const { files: dataFiles, disc, store: fromStore } = raceFiles();
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/game/files.json'), 'utf8'));
 {
   const listed = JSON.stringify(manifest.files), now = JSON.stringify(dataFiles.map((f) => [f.name, f.size]));
@@ -87,15 +89,35 @@ const moveCssUrls = (css, from, to) => css.replace(/url\(\s*(["']?)([^"')]+)\1\s
   if (target.startsWith('source/')) return all;                                     // moves along with the sheet
   return `url(${q}${posix.relative(posix.dirname(to), target)}${q})`;
 });
+// The scripts as a few bundles (2.2.0; esbuild): a host that limits requests (docs/hosting.md) refuses some of the ~70
+// module files the page and its workers import before any code of the game runs, and a browser loads an import once,
+// without waiting for the server: the page stayed blank. Bundled, the page asks for chooser.js, the menu (main.js,
+// fetched when a language is chosen) and the two workers, each at its place below source/ (race-runner.js finds the
+// workers by new URL('./web/...', import.meta.url), which holds for main.js beside it), with the code they share in
+// source/chunks/. Not minified: the release's code stays readable in the browser's tools.
+const BUNDLES = ['chooser.js', 'main.js', 'web/worker.js', 'web/render-worker.js'];
 const app = new Map();       // path below app/<revision>/ -> bytes
+{
+  const bundled = buildSync({ entryPoints: BUNDLES.map((e) => path.join(ROOT, 'source', e)), outbase: path.join(ROOT, 'source'), outdir: path.join(ROOT, 'source'),
+    bundle: true, splitting: true, format: 'esm', target: 'es2022', write: false, legalComments: 'inline', chunkNames: 'chunks/[name]-[hash]', logLevel: 'warning', metafile: true });
+  const rel = (p) => path.relative(path.join(ROOT, 'source'), path.resolve(ROOT, p)).split(path.sep).join('/');
+  for (const f of bundled.outputFiles) app.set('source/' + rel(f.path), Buffer.from(f.contents));
+  for (const e of BUNDLES) if (!app.has('source/' + e)) fail('esbuild made no source/' + e);
+  // source/bundles.json: each bundle with every file it imports, statically, below source/. The page fetches a bundle's
+  // files through the fetch gate before importing it or starting it as a worker (source/web/fetch-gate.js
+  // preloadScripts): the browser's cache then answers the import, which itself never waits for a busy server.
+  const outputs = Object.fromEntries(Object.entries(bundled.metafile.outputs).map(([k, v]) => [rel(k), v]));
+  const graph = (e, seen = new Set()) => { if (seen.has(e)) return seen; seen.add(e); for (const i of outputs[e]?.imports || []) if (i.kind === 'import-statement') graph(rel(i.path), seen); return seen; };
+  app.set('source/bundles.json', Buffer.from(JSON.stringify(Object.fromEntries(BUNDLES.map((e) => [e, [...graph(e)]]))) + '\n'));
+}
 for (const rel of walk(path.join(ROOT, 'source'))) {
-  if (rel.startsWith('dev/')) continue;                    // the development page (tools/serve.mjs /dev/)
+  if (rel.startsWith('dev/') || rel.endsWith('.js')) continue;      // the development page (tools/serve.mjs /dev/); the scripts are bundled
   let data = fs.readFileSync(path.join(ROOT, 'source', rel));
   if (rel.endsWith('.css')) data = Buffer.from(moveCssUrls(data.toString('utf8'), 'source/' + rel, 'app/R/source/' + rel));
   app.set('source/' + rel, data);
 }
 for (const f of GAME_FILES) app.set('game/' + f, fs.readFileSync(path.join(ROOT, 'public/game', f)));
-for (const e of OTHER) for (const f of ['files.json', 'preload.json']) app.set(e.game + f, fs.readFileSync(path.join(ROOT, 'public', e.game, f)));
+for (const e of OTHER) for (const f of ['files.json', 'preload.json', 'share.json']) if (fs.existsSync(path.join(ROOT, 'public', e.game, f))) app.set(e.game + f, fs.readFileSync(path.join(ROOT, 'public', e.game, f)));
 const hash = createHash('sha256');
 for (const [rel, data] of [...app].sort((a, b) => (a[0] < b[0] ? -1 : 1))) { hash.update(rel + '\0' + data.length + '\0'); hash.update(data); }
 const revision = hash.digest('hex').slice(0, 12);
@@ -120,10 +142,36 @@ for (const e of OTHER) {
 if (manifest.base !== 'data/') fail(`files.json has base "${manifest.base}"; this tool lays the files out under data/`);
 for (const f of dataFiles) copy(f.from, 'data/' + f.name);
 put('data/index.json', Buffer.from(JSON.stringify(dataFiles.map((f) => ({ name: f.name, size: f.size })))));
+// An edition with a share map (tools/share-editions.mjs; public/game/de/share.json) gets only what the Dutch files lack:
+// its own whole files and each archive's <name>.delta (work/editions/<id>/), checked against the map's sizes and
+// SHA-256; the rest the browser reads from data/ (source/web/game-files.js). index.json lists what is in the folder.
+const shares = {};
 for (const e of OTHER) {
   const files = otherFiles.get(e.id);
-  for (const f of files) copy(f.from, e.data + f.name);
-  put(e.data + 'index.json', Buffer.from(JSON.stringify(files.map((f) => ({ name: f.name, size: f.size })))));
+  const sharePath = path.join(ROOT, 'public', e.game, 'share.json');
+  const share = fs.existsSync(sharePath) ? JSON.parse(fs.readFileSync(sharePath, 'utf8')) : null;
+  const out = [];
+  for (const f of files) {
+    if (share?.files[f.name]) {
+      const twin = dataFiles.find((d) => d.name === share.files[f.name]);
+      if (!twin || twin.size !== f.size || createHash('sha256').update(fs.readFileSync(twin.from)).digest('hex') !== createHash('sha256').update(fs.readFileSync(f.from)).digest('hex')) fail(`${e.data}${f.name} is not the Dutch ${share.files[f.name]} any more (node tools/share-editions.mjs)`);
+      continue;
+    }
+    const arc = share?.archives[f.name];
+    if (arc) {
+      // written by tools/share-editions.mjs into work/editions/<id>/ from the CD copies, or, in a clone without them,
+      // the repository's own copy in game-data/<id>/ (tools/game-data-store.mjs)
+      const delta = [path.join(ROOT, 'work', 'editions', e.id, arc.delta), path.join(ROOT, 'game-data', e.id, arc.delta)].find((f) => fs.existsSync(f));
+      const shown = delta ? path.relative(ROOT, delta) : `work/editions/${e.id}/${arc.delta} (or game-data/${e.id}/)`;
+      if (!delta || fs.statSync(delta).size !== arc.deltaSize) fail(`${shown} is missing or not the map's (node tools/share-editions.mjs)`);
+      if (createHash('sha256').update(fs.readFileSync(delta)).digest('hex') !== arc.deltaSha256) fail(`${shown} has not the map's SHA-256 (node tools/share-editions.mjs)`);
+      copy(delta, e.data + arc.delta); out.push({ name: arc.delta, size: arc.deltaSize });
+      continue;
+    }
+    copy(f.from, e.data + f.name); out.push({ name: f.name, size: f.size });
+  }
+  put(e.data + 'index.json', Buffer.from(JSON.stringify(out)));
+  if (share) shares[e.id] = { full: files.reduce((n, f) => n + f.size, 0), stored: out.reduce((n, f) => n + f.size, 0) };
 }
 
 // --- smaller copies for the server to send -------------------------------------------------------------------------
@@ -142,18 +190,22 @@ if (!has('no-gzip')) {
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const total = written.reduce((s, f) => s + f[1], 0);
 const group = (prefix) => { const list = written.filter(([rel]) => rel.startsWith(prefix)); return { files: list.length, bytes: list.reduce((s, f) => s + f[1], 0) }; };
-const build = { name: pkg.name, version: pkg.version, revision, built: new Date().toISOString(), files: written.length + 1, bytes: total,
+// built: the commit's time (SOURCE_DATE_EPOCH overrides), so one commit builds the same site everywhere (the macOS
+// workflow builds it from the tag and compares its game tree with the Linux build's)
+const builtAt = process.env.SOURCE_DATE_EPOCH ? new Date(Number(process.env.SOURCE_DATE_EPOCH) * 1000)
+  : (() => { const r = spawnSync('git', ['log', '-1', '--format=%cI'], { cwd: ROOT, encoding: 'utf8' }); return r.status === 0 && r.stdout.trim() ? new Date(r.stdout.trim()) : new Date(0); })();
+const build = { name: pkg.name, version: pkg.version, revision, built: builtAt.toISOString(), files: written.length + 1, bytes: total,
   app: group('app/'), assets: group('assets/'), data: group('data/'),
-  editions: Object.fromEntries(OTHER.map((e) => [e.id, { assets: group(e.assets), data: group(e.data) }])), gzip: { files: gz, saved }, gameFilesFrom: disc ? 'cd' : 'installation' };
+  editions: Object.fromEntries(OTHER.map((e) => [e.id, { assets: group(e.assets), data: group(e.data), ...(shares[e.id] ? { share: shares[e.id] } : {}) }])), gzip: { files: gz, saved }, gameFilesFrom: fromStore ? 'game-data' : disc ? 'cd' : 'installation' };
 fs.writeFileSync(path.join(SITE, 'build.json'), JSON.stringify(build, null, 1) + '\n');
 fs.rmSync(FINAL, { recursive: true, force: true });
 fs.renameSync(SITE, FINAL);
-for (const f of ['nginx-redcatsuperkarts.conf', 'nginx-redcatsuperkarts-cache.conf', 'nginx-redcatsuperkarts-test.conf']) fs.copyFileSync(path.join(ROOT, 'docs', f), path.join(OUT, f));
+for (const f of ['nginx-redcatsuperkarts.conf', 'nginx-redcatsuperkarts-cache.conf', 'nginx-redcatsuperkarts-test.conf', 'nginx-selfhost.conf']) fs.copyFileSync(path.join(ROOT, 'docs', f), path.join(OUT, f));
 
 console.log(`${FINAL}
   revision ${revision}
   app/     ${String(build.app.files).padStart(5)} files  ${mb(build.app.bytes)}
   assets/  ${String(build.assets.files).padStart(5)} files  ${mb(build.assets.bytes)}
   data/    ${String(build.data.files).padStart(5)} files  ${mb(build.data.bytes)}
-  total    ${String(build.files).padStart(5)} files  ${mb(total)}${gz ? `, plus ${gz} .gz copies that save ${mb(saved)} in transfer` : ''}
+${OTHER.map((e) => { const x = build.editions[e.id]; return `  ${(e.assets).padEnd(8)} ${String(x.assets.files).padStart(5)} files  ${mb(x.assets.bytes)}\n  ${(e.data).padEnd(8)} ${String(x.data.files).padStart(5)} files  ${mb(x.data.bytes)}${x.share ? ` (of the ${e.name} edition's ${mb(x.share.full)} of race files; ${mb(x.share.full - x.share.stored)}, ${((x.share.full - x.share.stored) * 100 / x.share.full).toFixed(1)} %, read from data/)` : ''}\n`; }).join('')}  total    ${String(build.files).padStart(5)} files  ${mb(total)}${gz ? `, plus ${gz} .gz copies that save ${mb(saved)} in transfer` : ''}
 Check it: npm run package:check     Host it: docs/hosting.md`);

@@ -94,7 +94,10 @@ const reached = new Set();
   }
   check(entries.length >= 1 && missing.length === 0, `scripts: ${reached.size} reached from the page, all in the folder`, missing.slice(0, 5).join(' '));
   check(outside.length === 0, 'no script refers to a script outside its revision folder', outside.slice(0, 3).join('; '));
-  check(['source/web/worker.js', 'source/web/render-worker.js', 'source/web/game-files.js', 'source/web/support.js', 'source/host/race.js'].every((f) => reached.has(APP + f)), 'the game worker, the render worker, the file loader, the support check and the host are among them');
+  // bundled (tools/package.mjs BUNDLES): the menu, the game worker and the render worker, the code they share in chunks/
+  check(['source/chooser.js', 'source/main.js', 'source/web/worker.js', 'source/web/render-worker.js'].every((f) => reached.has(APP + f)) && reached.size <= 16, `the scripts are the bundles: the chooser, the menu, the game worker and the render worker (${reached.size} files)`);
+  const bundleText = [...reached].map((f) => fs.readFileSync(path.join(SITE, f), 'utf8')).join('\n');
+  check(/\bGameFiles\b/.test(bundleText) && /\bfetchOk\(/.test(bundleText) && /\banswerProblem\(/.test(bundleText), 'the file loader and the fetch gate are bundled in');
   const unused = plain.filter((f) => f.startsWith(APP + 'source/') && f.endsWith('.js') && !reached.has(f));
   if (unused.length) console.log('     note: scripts in the folder that nothing reaches: ' + unused.map((f) => f.slice(APP.length)).join(' '));
   check(!plain.some((f) => f.startsWith(APP + 'source/dev/')), 'the development page (source/dev/) is not in it');
@@ -146,6 +149,33 @@ const lists = JSON.parse(fs.readFileSync(path.join(SITE, APP, 'game/preload.json
   const ranged = Object.keys(lists.ranges);
   check(unknown.length === 0 && ranged.every((n) => files.ranged.includes(n)) && files.ranged.includes('rcs.img'), `preload.json names only files of files.json (${new Set(named).size} files) and pieces of its ranged archives (${ranged.join(', ')})`, unknown.slice(0, 3).join(' '));
   check(lists.page === files.page, `the lists and the file list count in the same page (${files.page} bytes)`);
+}
+
+{ // the German edition's race files: its own and the deltas in data-de/, the rest shared with data/ (share.json)
+  const shareRel = path.join(APP, 'game/de/share.json');
+  if (fs.existsSync(path.join(SITE, shareRel))) {
+    const share = JSON.parse(fs.readFileSync(path.join(SITE, shareRel), 'utf8'));
+    const deFiles = JSON.parse(fs.readFileSync(path.join(SITE, APP, 'game/de/files.json'), 'utf8'));
+    const sha = (b) => createHash('sha256').update(b).digest('hex');
+    const wrong = [];
+    for (const [name, size] of deFiles.files) {
+      if (share.files[name]) { if (!exists('data/' + share.files[name]) || fs.statSync(path.join(SITE, 'data', share.files[name])).size !== size) wrong.push(name + ' (shared)'); continue; }
+      const arc = share.archives[name];
+      if (arc) {
+        // rebuilt from the Dutch archive and the delta, as the browser puts it together: the German disc's SHA-256
+        const nlImg = fs.readFileSync(path.join(SITE, 'data', arc.from)), delta = fs.readFileSync(path.join(SITE, 'data-de', arc.delta));
+        const out = Buffer.alloc(arc.size);
+        for (const [start, length, src, from] of arc.segments) (src ? delta : nlImg).copy(out, start, from, from + length);
+        if (out.length !== size || sha(out) !== arc.sha256) wrong.push(name + ' (rebuilt)');
+        continue;
+      }
+      if (!exists('data-de/' + name) || fs.statSync(path.join(SITE, 'data-de', name)).size !== size) wrong.push(name);
+    }
+    const stored = plain.filter((f) => f.startsWith('data-de/') && f !== 'data-de/index.json');
+    const expected = new Set(deFiles.files.filter(([n]) => !share.files[n]).map(([n]) => 'data-de/' + (share.archives[n] ? share.archives[n].delta : n)));
+    const extra = stored.filter((f) => !expected.has(f));
+    check(wrong.length === 0 && extra.length === 0, `the German race files: ${Object.keys(share.files).length} read from data/, ${Object.keys(share.archives).length} archives rebuilt from data/ and their delta to the German SHA-256, ${expected.size} files in data-de/ (${mb(stored.reduce((n, f) => n + fs.statSync(path.join(SITE, f)).size, 0))} of ${mb(deFiles.files.reduce((n, f) => n + f[1], 0))})`, [...wrong, ...extra].slice(0, 4).join(' '));
+  }
 }
 
 { // .gz copies, and nothing that does not belong
@@ -297,8 +327,9 @@ const profile = newProfile();
   await form(t, 'TFRMMAIN');
   await t.page.waitForTimeout(1500);
   const menuMs = Date.now() - t0;
-  // QuickRace on another track needs it unlocked: Meer instellingen' Alles ontgrendelen, through the menu's own save code
-  await t.page.evaluate(async (app) => { const m = await import(`./${app}source/menu/race-save.js`); const s = m.readRaceSave(); m.unlockAllCountries(s); m.writeRaceSave(s); }, APP);
+  // QuickRace on another track needs it unlocked: what Meer instellingen' Alles ontgrendelen stores (race-save.js
+  // unlockAllCountries: every lock false; the modules are bundled, so not through them)
+  await t.page.evaluate(() => { const k = 'rcsk.race-save.v1'; const s = JSON.parse(localStorage.getItem(k) || '{}'); s.locks = Array(6).fill(false); localStorage.setItem(k, JSON.stringify(s)); });
   await t.page.reload(); await form(t, 'TFRMMAIN'); await t.page.waitForTimeout(800);
   const info = await t.page.evaluate(() => ({ isolated: self.crossOriginIsolated, notice: !document.getElementById('unsupported').hidden, images: [...document.images].filter((i) => i.complete && i.naturalWidth === 0 && i.getAttribute('src')).map((i) => i.getAttribute('src')) }));
   await shot(t, 'menu');
@@ -308,7 +339,7 @@ const profile = newProfile();
   check(t.seen.bad.length === 0 && t.seen.outside.length === 0 && t.seen.errors.length === 0, `the menu comes up (${(menuMs / 1000).toFixed(1)} s, ${menuLoad.mb} MB): nothing missing, nothing outside the prefix, no script error`, [...t.seen.bad, ...t.seen.outside, ...t.seen.errors].slice(0, 4).join(' | '));
   check(info.images.length === 0, 'no picture of the page failed to load', info.images.join(' '));
   const scripts = site.log.filter((r) => /\.js$/.test(r.path));
-  check(scripts.length > 20 && scripts.every((r) => r.path.startsWith(APP)), `the page's ${scripts.length} script requests go to the revision folder`);
+  check(scripts.length >= 3 && scripts.length <= 16 && scripts.every((r) => r.path.startsWith(APP)), `the page's ${scripts.length} script requests (bundles) go to the revision folder`);
 
   const r1 = await quickRace(t, site, 'race1', 0);
   report.races.first = r1;
@@ -352,14 +383,16 @@ console.log('\nthe not-supported notice');
   await bare.close();
   const full = await serveSite({ root: SITE, port: 0, prefix: PREFIX, classic: haveClassic ? CLASSIC : null });
   t = await open(newProfile());
-  await t.page.addInitScript(() => { const get = OffscreenCanvas.prototype.getContext; OffscreenCanvas.prototype.getContext = function (kind, ...rest) { return kind === 'webgl2' ? null : get.call(this, kind, ...rest); }; });
+  // WebGL 2 taken away from an OffscreenCanvas and from the page's canvases (with only the first gone the race draws on
+  // the page: tools/check-smoke.mjs --page-drawing)
+  await t.page.addInitScript(() => { for (const C of [OffscreenCanvas, HTMLCanvasElement]) { const get = C.prototype.getContext; C.prototype.getContext = function (kind, ...rest) { return kind === 'webgl2' ? null : get.call(this, kind, ...rest); }; } });
   await t.page.goto(full.url + '?skipIntro');
   await form(t, 'TFRMMAIN');
   await t.page.waitForFunction(() => !document.getElementById('unsupported').hidden, null, { timeout: 15000 }).catch(() => {});
   n = await t.page.evaluate(() => ({ shown: !document.getElementById('unsupported').hidden, text: document.getElementById('unsupported').textContent }));
   report.unsupported.webgl2 = n;
   await shot(t, 'unsupported-webgl2');
-  check(n.shown && /WebGL 2/.test(n.text), 'without WebGL 2 on an OffscreenCanvas: the same notice, naming WebGL 2', n.text.slice(0, 160));
+  check(n.shown && /WebGL 2/.test(n.text), 'without WebGL 2 (OffscreenCanvas and page): the same notice, naming WebGL 2', n.text.slice(0, 160));
   await t.context.close();
   await full.close();
 }

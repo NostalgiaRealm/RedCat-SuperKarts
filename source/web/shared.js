@@ -53,7 +53,7 @@ export const HOLD = { SOUND: 1, RESULTS: 2 };
 // OPT.CHEATS: the original's debug and cheat keys answer (D, numpad 7-9, Ctrl+F+I, Ctrl+E+N, the tweak keys); without it
 // they read "up", as the JS reconstruction has none (safeguards.js). The development page sets it unless ?nocheats, the
 // menu only with ?cheats (source/race-runner.js cheats); the game thread takes it once per pass.
-export const OPT = { SURFACE_SHADOWS: 1, SMOOTH_ENGINE_LIGHTS: 2, CHEATS: 4 };
+export const OPT = { SURFACE_SHADOWS: 1, SMOOTH_ENGINE_LIGHTS: 2, CHEATS: 4, BOT: 8 };   // BOT: a check's test driver advises keys (source/host/bot.js)
 
 // Input (Int32Array): 0..255 one word per Windows virtual-key code, 1 while down (GetAsyncKeyState);
 // the pointer in the game's screen pixels; buttons (1 left, 2 right, 4 middle); movement summed since the game

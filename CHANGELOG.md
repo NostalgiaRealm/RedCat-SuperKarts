@@ -1,10 +1,64 @@
 # Changelog
 
-## Unreleased
+## 2.2.0 — 2026-12-21
+
+**Settings during a race, downloads that survive a busy host, a smaller German edition, and a build from the public
+source alone.** Saves and settings carry over. See the [2.2.0 release notes](docs/releases/2.2.0.md).
 
 ### Added
 
+- **Cogwheel during a race:** a small cogwheel at the top of the race opens Meer instellingen over the held race
+  (mouse, touch, three fingers on the picture, or the pad's Y in the game's pause). **F9** hides and shows it, once per
+  press; the game never gets F9. OK or Esc gives the race back.
+- **Render scale 0.25× to 5×** in 20 steps of 0.25× (was 0.25× to 2×) and **MSAA as one list: Off, 2×, 4×, 8×**. The
+  settings show the resolution, scale and samples the renderer really uses. When the GPU cannot make buffers that
+  large, the last working choice comes back and the menu says so.
+- **Busy hosts:** every download of the page and both workers goes through one gate that waits on HTTP 429 and 503
+  (Retry-After, else 1, 2, 4, 8, 16, 30 s) for all of them together, says "waiting for the server" in the game's
+  language, checks each answer (status, `Content-Range`, length; an HTML page is never taken for a game file) and,
+  when it gives up, names the file and status with the menu still usable. Pictures, voices and movies are asked again
+  too. `tools/check-rate-limit.mjs` tests it on a local limiting server.
+- **Hosting on a server of your own:** [`docs/hosting.md`](docs/hosting.md#on-a-server-of-your-own) lists what a server
+  must send; `docs/nginx-selfhost.conf` is a complete nginx example, tested by `tools/check-selfhost.mjs`.
+- **Building from the public source:** the original race files are in the repository (`game-data/`: 64 MiB parts and the
+  German edition's own bytes, restored and checked by SHA-256 on `npm ci`), so a clone of the tag builds the website
+  and the desktop apps without a CD ([`docs/building.md`](docs/building.md#from-a-clone-of-the-release-tag)). The
+  macOS workflow builds the site from the tag itself.
+- **Older browsers draw on the page:** where WebGL 2 works on the page but not on an OffscreenCanvas (GNOME Web,
+  Safari before 17, Playwright's Linux WebKit), the race now draws on the page's own canvas instead of refusing to
+  start.
+- **The pad's Square (Xbox X) skips the intro and movies**, as A, B, Start and the D-pad already did.
+- Test tools for the new testing scope: `tools/check-representative.mjs` (the first Adventure event with a failed
+  qualification, retries and a relaunch), `tools/check-smoke.mjs` (all six circuits, German, Chromium, Firefox, WebKit),
+  `tools/check-android.mjs`, `tools/check-upgrade.mjs` with `tools/rehearse-upgrade.sh` (upgrade from the previous
+  release with a returning profile and an open tab), `tools/wine/check-wine.sh` (Windows packages in fresh Wine
+  prefixes), and a test driver in the game worker (`?bot=keys`, never on without it). Results are in
+  [`docs/functional-parity.md`](docs/functional-parity.md).
 - `.recomp.json`: what the project is, from which release and how far along, in the format of [recomp.fyi](https://recomp.fyi/spec), so lists such as recomp.board show it as the project describes itself.
+
+### Changed
+
+- **The German edition stores only what is its own:** 80 of its 89 race files and 123.8 MB of its `rcs.img` are the
+  Dutch bytes and are read from `data/`; its archives are put together from the Dutch archive and a delta and checked
+  against the German disc's SHA-256. `data-de/` is 59.0 MB instead of 198.8 MB (139.8 MB, 70.3 %, smaller on the
+  website and in every desktop package).
+- **The page's scripts are bundled** in the package (9 script files instead of about 70): a host that limits requests
+  no longer leaves the page blank, and a cold start to the first race makes 179 requests instead of 242.
+- The separate `original-source.tar.gz` is no longer a release asset: `original-source/` is in the source archive.
+
+### Fixed
+
+- 2.1.0 never showed its menu on a host that allows about 30 requests per 5 seconds (modules that were never asked
+  again); see Busy hosts above.
+- A full-screen picture before a race's first draw no longer sets a WebGL uniform without a program.
+- **Windows packages under Wine:** races now draw (ANGLE's Vulkan backend, SwiftShader where there is no Vulkan; only
+  under Wine), and the installer no longer stops with "RedCat SuperKarts cannot be closed" or quits a silent install
+  (its running-app check asked Wine's PowerShell stub). Native Windows is unchanged.
+- **Website updates:** `tools/deploy-site.sh` copied the new build time onto every unchanged file, so each update
+  changed all ETags and a returning player downloaded partly cached movies and archives again; unchanged files now
+  keep their time on the server.
+- A clone of the tag without `work/` could not package the German edition (its deltas were read only from `work/`;
+  now from `game-data/de/` too).
 
 ## 2.1.0 — 2026-12-11
 

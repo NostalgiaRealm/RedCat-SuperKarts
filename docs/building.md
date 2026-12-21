@@ -35,7 +35,7 @@ JavaScript port's desktop app (1.0.x) and keeps its identity, so an installed 1.
 
 ## Build
 
-Node.js 24 and npm. Once: `npm ci`. Then the site, the version and the packages:
+Node.js 24 and npm. Once: `npm ci` (it also restores the original game files, see "From a clone of the release tag"). Then the site, the version and the packages:
 
 ```bash
 npm run package                 # dist/site (docs/hosting.md)
@@ -69,6 +69,14 @@ kept, the navigation lock, Stoppen → Ja. Not checked: Windows and macOS execut
 whole race. The Chromium profile lock needs a short temp path: leave `TMPDIR` short. `--out DIR` keeps a run's
 report apart (default `evidence/desktop/`).
 
+The Windows packages are checked under Wine, each in a fresh prefix on a virtual display (the shared rule
+`wine-startup.md`): `tools/wine/check-wine.sh release/<version> OUT_DIR` installs the NSIS installer silently, unpacks
+the zip, takes desktop screenshots of a cold start and a restart before any input, plays a QuickRace with keys and
+sound over the DevTools port and checks the saves after a relaunch. Under Wine only, the shell switches ANGLE to
+Vulkan (Chromium's D3D11 path gives no WebGL there) and `desktop/installer.nsh` replaces the installer's PowerShell
+running-app check, which Wine's stub always answers with "running" ([functional-parity.md](functional-parity.md)
+W3, W4). Inside a distrobox whose `wine` runs the host's, the script passes the prefix through `distrobox-host-exec`.
+
 The AppImage itself needs FUSE 2 (`libfuse.so.2`) to start. To check its contents on a machine without it, unpack it
 and run the check on what it holds (`--appimage-extract-and-run` is no substitute in a check: a second start, as in
 the single-instance check, removes the shared extraction folder under the running first one):
@@ -82,26 +90,51 @@ node tools/desktop-check.mjs --exe /some/empty/folder/squashfs-root/redcat-super
 ## macOS
 
 DMG and ZIP for x64 and arm64 are built on a GitHub-hosted Mac by `.github/workflows/macos-release.yml`, as for
-1.0.x (ad-hoc signed, hardened runtime, `desktop/entitlements.mac.plist`, not notarized). The original game files
-are not in git (`rcs.img` alone is ~180 MB, over GitHub's 100 MB file limit), so the runner cannot build the site:
-it downloads the `dist/site` the Linux and Windows packages were built from, as a release asset, and checks that
-its packaged site has the Linux build's `gameTreeSha256`. Steps for a release, after the Linux and Windows packages
-are built from the same `dist/site`:
+1.0.x (ad-hoc signed, hardened runtime, `desktop/entitlements.mac.plist`, not notarized). Since 2.2.0 the runner builds
+the site from the tag itself (`npm ci` restores the game files from `game-data/`, then `npm run package`) and checks
+that its packaged site has the Linux build's `gameTreeSha256` (one commit builds the same site everywhere: `build.json`
+takes the commit's time). Steps for a release, after the Linux and Windows packages are built from the tagged commit:
 
 ```bash
-npm run site:archive            # release/2.0.0/RedCat-SuperKarts-2.0.0-site.tar.gz and .sha256 (reproducible)
-git tag v2.0.0 && git push origin v2.0.0
-gh release create v2.0.0 --draft --title 'RedCat SuperKarts 2.0.0' --notes-file NOTES.md   # the release notes
-gh release upload v2.0.0 release/2.0.0/RedCat-SuperKarts-2.0.0-site.tar.gz release/2.0.0/RedCat-SuperKarts-2.0.0-site.tar.gz.sha256
-gh workflow run macos-release.yml -f tag=v2.0.0 \
-  -f game_tree_sha256=$(node -p "require('./release/2.0.0/integrity-linux-x64.json').gameTreeSha256")
+git tag v2.2.0 && git push origin v2.2.0
+gh release create v2.2.0 --draft --title 'RedCat SuperKarts 2.2.0' --notes-file NOTES.md   # the release notes
+gh workflow run macos-release.yml -f tag=v2.2.0 \
+  -f game_tree_sha256=$(node -p "require('./release/2.2.0/integrity-linux-x64.json').gameTreeSha256")
 gh run watch                    # the two jobs upload the DMGs, ZIPs and integrity-darwin-*.json to the draft
 ```
 
-The site archive may stay on the release (it is the website package less its `.gz` copies, game files included, as
-the desktop packages already carry them) or be removed before publishing: `gh release delete-asset v2.0.0 RedCat-SuperKarts-2.0.0-site.tar.gz`
-(and the `.sha256`). A run of the workflow on another `dist/site` fails at "Check the packaged game is the Linux
-build's". `gh workflow run` needs the workflow on the repository's default branch.
+A run on another commit's site fails at "Check the packaged game is the Linux build's". `gh workflow run` needs the
+workflow on the repository's default branch. On a Mac of your own: the steps of "From a clone of the release tag",
+then `npm run dist:mac` (both architectures; ad-hoc signed, so macOS asks to confirm the first start: right-click,
+Open).
+
+## From a clone of the release tag
+
+Everything a build needs is in the repository: the source, the recompiled module's inputs (`original-source/`), the
+menu's assets (`public/assets/`, `public/assets-de/`), the original race files (`game-data/`, the Dutch `rcs.img` in
+64 MiB parts and the German edition's own bytes, see [`hosting.md`](hosting.md#the-german-editions-files)), the lock
+file and the packaging configuration. No CD, no account, no signing key. Node.js 24 (with npm), git, about 2 GB free.
+
+```bash
+git clone --branch v2.2.0 --depth 1 https://github.com/NostalgiaRealm/RedCat-SuperKarts.git
+cd RedCat-SuperKarts
+npm ci                          # dependencies; restores game-data/ and checks every file by SHA-256
+npm run package                 # dist/site: the whole browser build (both languages)
+npm run package:check           # optional: serves it and plays two races in headless Chromium
+```
+
+The same from GitLab: `https://gitlab.com/Nostalgia_Realm/RedCat-SuperKarts.git`. Then, for a desktop app:
+
+| Target | Command (on) | Output in `release/<version>/` |
+|---|---|---|
+| Linux x64 | `npm run dist:linux` (Linux) | AppImage, tar.gz |
+| Windows x64 | `npm run dist:win` (Linux or Windows) | NSIS installer, zip |
+| macOS x64 and arm64 | `npm run dist:mac` (macOS) | DMG, zip |
+
+A personal build is unsigned (Windows SmartScreen and macOS Gatekeeper ask once), as the official downloads are: they
+are built by the same commands and are not signed or notarized either. The browser build is hosted as
+[`hosting.md`](hosting.md#on-a-server-of-your-own) describes. `npm run recompile` (Python with Capstone) is only needed
+to change the translator: the module it writes (`public/game/rcskspel.wasm` and its tables) is in the repository.
 
 ## Icons
 

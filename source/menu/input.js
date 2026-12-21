@@ -50,7 +50,9 @@ export class InputController {
     this.padId=pad.id;const button=n=>Math.max(0,Math.min(1,pad.buttons[n]?.value||0));
     const axis=axisDeadzone(pad.axes[0]||0,this.deadzone());
     const vertical=axisDeadzone(pad.axes[1]||0,this.deadzone());
-    const menu={ArrowUp:button(12)>.5||vertical<-.5,ArrowDown:button(13)>.5||vertical>.5,ArrowLeft:button(14)>.5||axis<-.5,ArrowRight:button(15)>.5||axis>.5,Enter:button(0)>.5,Escape:button(1)>.5,Pause:button(9)>.5};
+    const menu={ArrowUp:button(12)>.5||vertical<-.5,ArrowDown:button(13)>.5||vertical>.5,ArrowLeft:button(14)>.5||axis<-.5,ArrowRight:button(15)>.5||axis>.5,Enter:button(0)>.5,Escape:button(1)>.5,Pause:button(9)>.5,
+      // Square (Xbox X, standard button 2): skips the intro (the shared skip rule); nothing else in the menus
+      Skip:button(2)>.5};
     const acting=!silent&&this.enabled();
     for(const [key,pressed]of Object.entries(menu)){
       const was=this.lastPadButtons.get(key);
