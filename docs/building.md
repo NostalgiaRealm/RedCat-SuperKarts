@@ -77,6 +77,12 @@ Vulkan (Chromium's D3D11 path gives no WebGL there) and `desktop/installer.nsh` 
 running-app check, which Wine's stub always answers with "running" ([functional-parity.md](functional-parity.md)
 W3, W4). Inside a distrobox whose `wine` runs the host's, the script passes the prefix through `distrobox-host-exec`.
 
+`npm run dist:win` on Linux needs `wine`: electron-builder runs NSIS's uninstaller builder under it. Without its own
+setting that would be the default prefix `~/.wine`, so `tools/dist-win.mjs` puts `tools/wine/build-bin/wine` first in
+PATH, which gives the run a prefix of its own (`RCSK_BUILD_WINEPREFIX`, default
+`~/.cache/redcat-superkarts/build-wineprefix`, made on first use) and, inside a distrobox, hands it to the host's wine.
+Since 2026-12-21; 2.2.0's packages were built before it and touched the builder's own `~/.wine` registry.
+
 The AppImage itself needs FUSE 2 (`libfuse.so.2`) to start. To check its contents on a machine without it, unpack it
 and run the check on what it holds (`--appimage-extract-and-run` is no substitute in a check: a second start, as in
 the single-instance check, removes the shared extraction folder under the running first one):
