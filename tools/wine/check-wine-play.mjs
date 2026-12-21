@@ -17,10 +17,18 @@ for (let i = 0; i < 120 && !browser; i++) {
   try { browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`); } catch { await sleep(1000); }
 }
 if (!browser) { console.log('wine-play: no CDP connection'); process.exit(1); }
+// the window's page can appear after the CDP connection (a slow first start under Wine): look again for two minutes,
+// connecting anew every 20 s, since an early connection does not always learn of the page
 let page;
-for (let i = 0; i < 60 && !page; i++) {
+for (let i = 0; i < 120 && !page; i++) {
   page = browser.contexts().flatMap((c) => c.pages()).find((p) => p.url().startsWith('rcsk://'));
-  if (!page) await sleep(1000);
+  if (page) break;
+  await sleep(1000);
+  if (i % 20 === 19) { await browser.close().catch(() => {}); browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`).catch(() => browser); }
+}
+if (!page) {
+  console.log(JSON.stringify({ mode, error: 'no rcsk:// page', pages: browser.contexts().flatMap((c) => c.pages()).map((p) => p.url()), pass: false }));
+  process.exit(1);
 }
 const form = (name, timeout = 120000) => page.waitForSelector(`#screen:not([hidden]) [data-form=${name}]`, { timeout });
 const btn = (name) => page.locator(`#screen:not([hidden]) [data-native=${name}]`);
