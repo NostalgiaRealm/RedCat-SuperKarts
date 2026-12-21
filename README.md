@@ -2,10 +2,10 @@
 
 **Tested (2.2.0):** the first Dutch Adventure event from a new profile, with a failed qualification, a retry that qualified, a relaunch with the profile, records and settings kept; all six circuits started in QuickRace and the German edition in one race; Chromium, Firefox and WebKit (Playwright), Android Chrome (emulator, slow-phone and touch checks), the Windows installer and zip under Wine, the Linux package's launch check; the website upgrade from 2.1.0 and the request-limit test. Not every circuit, mode, difficulty or Adventure event was played through; real phones, Safari and the Windows and macOS packages on their own systems were not tested. See [the test record](docs/functional-parity.md).
 
-**Version 2.2.0** · [Changelog](CHANGELOG.md) · [Release notes](docs/releases/2.2.0.md) ·
+**Version 2.2.1** · [Changelog](CHANGELOG.md) · [Release notes](docs/releases/2.2.1.md) ·
 [Play in the browser](https://games.nostalgiarealm.com/redcatsuperkarts/) ·
-[GitHub downloads](https://github.com/NostalgiaRealm/RedCat-SuperKarts/releases/tag/v2.2.0) ·
-[GitLab downloads](https://gitlab.com/Nostalgia_Realm/RedCat-SuperKarts/-/releases/v2.2.0)
+[GitHub downloads](https://github.com/NostalgiaRealm/RedCat-SuperKarts/releases/tag/v2.2.1) ·
+[GitLab downloads](https://gitlab.com/Nostalgia_Realm/RedCat-SuperKarts/-/releases/v2.2.1)
 
 > **This is a static recompilation, not a reconstruction.** From version 2.0.0 RedCat SuperKarts runs the
 > game's own original race program, `rcskspel.dat` (Davilex, 2000), recompiled from x86 machine code to
