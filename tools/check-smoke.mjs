@@ -4,13 +4,16 @@
 // keyboard (speed and sound on the output measured), then left with Esc and J; the German edition from the chooser
 // into one race (German HUD and voices: its files come from data-de/, the screenshot shows the HUD); the cogwheel opened
 // in a race and closed again; fullscreen and a resize during the race; the intro skipped with a pad's Square (a stand-in
-// pad). One browser engine per run.
+// pad). One browser engine per run. Each race's screenshot must show a picture, not a black canvas (after 2.2.0, W1 in
+// docs/functional-parity.md: tools/checks/picture.mjs), and after the cogwheel's OK the race must be back within 2 s with
+// the page's thread never blocked for a second (W2: WebKit's AudioContext.resume() blocked it for 11-14 s).
 //   node tools/check-smoke.mjs [--browser chromium|firefox|webkit] [--countries 0,1,2,3,4,5] [--site dist/site]
 //     [--url URL] [--out evidence/smoke/<browser>] [--page-drawing]
 import fs from 'node:fs';
 import os from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pngPicture } from './checks/picture.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const opt = (n, d) => { const k = process.argv.indexOf('--' + n); return k < 0 ? d : process.argv[k + 1]; };
@@ -35,6 +38,8 @@ const launch = {
 const profileDir = fs.mkdtempSync(join(process.env.TMPDIR || os.tmpdir(), 'rcsk-smoke-'));
 const context = await pw[ENGINE].launchPersistentContext(profileDir, { headless: true, viewport: { width: 1024, height: 768 }, ...launch });
 const page = context.pages()[0] || await context.newPage();
+// the page's thread: its longest block since window.__block was set to 0 (a 10 ms timer that came late)
+await context.addInitScript(() => { window.__block = 0; let last = performance.now(); const tick = () => { const n = performance.now(); window.__block = Math.max(window.__block, n - last); last = n; setTimeout(tick, 10); }; tick(); });
 // --page-drawing: WebGL 2 taken away from OffscreenCanvas only, as in Playwright's Linux WebKit: the race must draw on
 // the page's own canvas (race-runner.js PageRenderThread)
 const PAGE_DRAWING = process.argv.includes('--page-drawing');
@@ -42,14 +47,26 @@ if (PAGE_DRAWING) await context.addInitScript(() => { const get = OffscreenCanva
 const report = { engine: ENGINE, version: context.browser()?.version() ?? null, base: BASE, checks: [], errors: [], requests: [] };
 const t0 = Date.now();
 const note = (s) => console.log(((Date.now() - t0) / 1000).toFixed(1).padStart(7) + 's ' + s);
-page.on('pageerror', (e) => report.errors.push('pageerror ' + e.message));
-page.on('console', (m) => { if (m.type() === 'error') report.errors.push('console ' + m.text()); });
-page.on('response', (r) => { if (r.status() >= 400) report.errors.push(r.status() + ' ' + r.url()); });
+// each error with the step it came in and its time (report.errorLog), for the cause; report.errors as before
+let step = 'start';
+report.errorLog = [];
+const fault = (text, more) => { report.errors.push(text); report.errorLog.push({ at: +((Date.now() - t0) / 1000).toFixed(1), step, page: page.url(), text, ...more }); };
+page.on('pageerror', (e) => fault('pageerror ' + e.message, { name: e.name, stack: (e.stack || '').slice(0, 400) }));
+page.on('console', (m) => { if (m.type() === 'error') fault('console ' + m.text(), { location: m.location() }); });
+page.on('response', (r) => { if (r.status() >= 400) fault(r.status() + ' ' + r.url()); });
 let dataDe = 0;
 page.on('request', (r) => { if (r.url().includes('/data-de/')) dataDe++; });
 const until = (fn, arg, timeout = 180000) => page.waitForFunction(fn, arg, { timeout, polling: 100 });
-const shot = (name) => page.screenshot({ path: join(OUT, name + '.png') }).catch(() => {});
+const shot = (name) => page.screenshot({ path: join(OUT, name + '.png') }).catch(() => null);
+/** A race's screenshot shows the race: most of it lit and many colours (a black canvas: under 1 % lit, a dozen). */
+async function picture(name) {
+  const png = await shot(name);
+  const p = png ? pngPicture(png) : null;
+  assert(p && p.lit > 0.5 && p.colours > 200, 'the picture is black: ' + JSON.stringify(p));
+  return p.lit;
+}
 async function check(name, fn) {
+  step = name;
   try { const d = await fn(); report.checks.push({ name, ok: true, detail: d ?? null }); note('ok   ' + name + (d ? '  ' + JSON.stringify(d) : '')); }
   catch (e) { report.checks.push({ name, ok: false, error: e.message.split('\n')[0] }); note('FAIL ' + name + ': ' + e.message.split('\n')[0]); await shot('fail-' + report.checks.length); }
 }
@@ -93,7 +110,7 @@ try {
       await page.goto(BASE + `?lang=nl&skipIntro&drive=${c}`);
       await racing();
       const m = await driveAndMeasure();
-      await shot(`nl-${c}-${NAMES[c].toLowerCase()}`);
+      m.lit = await picture(`nl-${c}-${NAMES[c].toLowerCase()}`);
       m.drawsOnPage = await page.evaluate(() => window.rcsk.runner.drawsOnPage);
       m.picture = await page.evaluate(() => { const c = document.getElementById('game'); return c.width + 'x' + c.height; });
       assert(m.kmh > 10, 'speed ' + m.kmh);
@@ -104,15 +121,21 @@ try {
         await page.locator('#race-settings').click();
         await page.waitForSelector('.settings-form', { timeout: 10000 });
         await shot(`nl-${c}-cogwheel`);
+        await page.evaluate(() => { window.__block = 0; });
+        const okAt = Date.now();
         await page.locator('.more-settings-accept').click();
         await until(() => window.rcsk.state.page === 'driving' && !window.rcsk.runner.menuHeld, null, 10000);
+        m.backMs = Date.now() - okAt;
+        await page.waitForTimeout(1000);
+        m.blockMs = Math.round(await page.evaluate(() => window.__block));
+        assert(m.backMs < 2000 && m.blockMs < 1000, `after the cogwheel's OK: back in ${m.backMs} ms, the page blocked for ${m.blockMs} ms`);
         m.fullscreen = await page.evaluate(() => document.documentElement.requestFullscreen().then(() => !!document.fullscreenElement, (e) => 'refused: ' + e.message));
         await page.waitForTimeout(800);
         await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
         await page.setViewportSize({ width: 800, height: 600 });
         await page.waitForTimeout(1200);
         m.resized = await page.evaluate(() => { const r = window.rcsk.runner; return r.size ? `${r.size.width}x${r.size.height}` : null; });
-        await shot(`nl-${c}-resized`);
+        m.resizedLit = await picture(`nl-${c}-resized`);
         await page.setViewportSize({ width: 1024, height: 768 });
         await page.waitForTimeout(800);
         const after = await driveAndMeasure();
@@ -137,7 +160,7 @@ try {
     await racing();
     const m = await driveAndMeasure();
     await page.waitForTimeout(500);
-    await shot('de-race');
+    m.lit = await picture('de-race');
     const lang = await page.evaluate(() => ({ html: document.documentElement.lang, edition: localStorage.getItem('rcsk.language.v1') }));
     assert(m.kmh > 10 && m.rms > 0.001, JSON.stringify(m));
     assert(dataDe > before, 'no request to data-de/');

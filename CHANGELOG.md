@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **No freeze after the cogwheel or at the next race in WebKit:** in Playwright's Linux WebKit, and presumably in GNOME
+  Web, resuming the page's sound blocked the page for about as long as the sound had run: 11–14 s after closing the
+  cogwheel, 18 s at the start of a second race on the same page. The sound is now held by stopping every effect and
+  the music where they are, and they go on from there; the page's AudioContext is no longer suspended (W2).
+- **No black race picture in WebKit's page drawing:** where the race draws on the page's own canvas, WebKit could paint
+  the page while the canvas's last picture had already been cleared. The canvas now keeps its picture (W1).
+- **No retry download while the page is being left:** WebKit stops a menu sound at the start of a navigation and reports
+  it as failed. The retry for busy hosts then started a download that the navigation cancelled ("due to access control
+  checks" in the console). Element retries now wait out a navigation (W5).
+- `tools/check-smoke.mjs` now fails a black race picture and a slow return from the cogwheel, and records the step and
+  time of each page error.
+
 ## 2.2.0 — 2026-12-21
 
 **Settings during a race, downloads that survive a busy host, a smaller German edition, and a build from the public

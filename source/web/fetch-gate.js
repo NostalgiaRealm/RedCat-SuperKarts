@@ -17,6 +17,7 @@
 //   limited()                                  this host has refused something
 //   retryElements(root)                        <img>, <audio>, <video> below root that fail to load try again through the
 //                                              gate (img and audio as a blob, video by setting its address again)
+//   leaving()                                  the page is being left (a navigation began): no element is tried again
 //   probeCss(el, name, url)                    a CSS custom property holding url(...): if the picture fails it comes through
 //                                              the gate and the property gets the blob's address
 const BUSY = new Set([429, 503]);
@@ -146,10 +147,21 @@ function blockFor(ms) {
 }
 
 // --- the page's elements ---
+// A navigation away from the page (beforeunload) makes WebKit stop the loads of its elements at once and report them as
+// failed: an <audio> still loading fires error (MEDIA_ERR_SRC_NOT_SUPPORTED) before pagehide. Trying such an element
+// again through the gate only starts a download the same navigation cancels, which WebKit logs as "Fetch API cannot
+// load ... due to access control checks" (after 2.2.0, W5 in docs/functional-parity.md: the menu's greeting
+// mn_hm02.wav after a race, when the page was left at once). So nothing is tried again for a few seconds after
+// beforeunload; a navigation that is called off (a cancelled prompt, a link that downloads) lets the retries come back.
+const LEAVING_MS = 5000;
+let leftAt = -Infinity;
+if (typeof document !== 'undefined' && typeof addEventListener === 'function') addEventListener('beforeunload', () => { leftAt = Date.now(); });
+export const leaving = () => Date.now() - leftAt < LEAVING_MS;
 const sameOrigin = (src) => { try { const u = new URL(src, document.baseURI); return u.origin === location.origin && u.protocol !== 'blob:'; } catch { return false; } };
 const blobs = new Map();       // address -> Promise(blob address)
 /** The address's bytes through the gate, as a blob address (once per address). */
 export function blobFor(src) {
+  if (leaving()) return Promise.reject(new Error('the page is being left'));
   const url = new URL(src, document.baseURI).href;
   if (!blobs.has(url)) {
     const p = fetchOk(url).then((r) => r.blob()).then((b) => URL.createObjectURL(b));
@@ -166,7 +178,7 @@ export function blobFor(src) {
 export function retryElements(root) {
   root.addEventListener('error', (e) => {
     const el = e.target;
-    if (!el || !['IMG', 'AUDIO', 'VIDEO'].includes(el.tagName)) return;
+    if (!el || !['IMG', 'AUDIO', 'VIDEO'].includes(el.tagName) || leaving()) return;
     const src = el.currentSrc || el.getAttribute('src');
     if (!src || !sameOrigin(src)) return;
     const n = Number(el.dataset.gateTries || 0);

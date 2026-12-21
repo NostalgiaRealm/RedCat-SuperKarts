@@ -11,7 +11,8 @@
 // PageRenderThread), drawing on the page's own canvas: the messages are the same, only their thread differs.
 //
 // Page -> this worker:
-//   { t: 'init', canvas, ctrl, port, width, height, samples, debug, smooth, frameCap }   once
+//   { t: 'init', canvas, ctrl, port, width, height, samples, debug, smooth, frameCap, page }   once (page: drawing on the
+//       page's own canvas, not an OffscreenCanvas)
 //   { t: 'resize', width, height, samples, id }   the drawing size or MSAA changed (id comes back with 'resized')
 //   { t: 'fps', on }                            count the pictures shown per second (FPS weergeven) or not
 // This worker -> page:
@@ -120,7 +121,11 @@ function init(d) {
   ctrl = new Int32Array(d.ctrl);
   const smooth = d.smooth !== false;
   if (d.frameCap) budget = BUDGET.phone;
-  renderer = new GLRenderer(d.canvas, { debug: d.debug || {}, smooth, samples: 0 });
+  // Drawing on the page's canvas (d.page: race-runner.js PageRenderThread), the drawing buffer is kept after each
+  // picture: a WebKit that paints the page itself (Playwright's Linux WebKit; presumably WebKitGTK without accelerated
+  // compositing) reads the canvas then, and a buffer the compositor had taken and cleared showed black (after 2.2.0,
+  // W1 in docs/functional-parity.md). An OffscreenCanvas in this worker keeps the default (not kept).
+  renderer = new GLRenderer(d.canvas, { debug: d.debug || {}, smooth, samples: 0, preserveDrawingBuffer: d.page === true });
   const failed = fit(d.width, d.height, d.samples || 0, null);
   fpsOn = !!d.fps;
   // the display loop: a blend of the last two passes of the game at the display's own rate (gl-renderer.js

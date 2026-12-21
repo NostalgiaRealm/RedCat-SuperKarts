@@ -248,7 +248,7 @@ export class RaceRunner {
     Atomics.store(ctrl, CTRL.ASPECT, Math.round(size.width / size.height * 1e6));
     const surface = this.drawsOnPage ? canvas : canvas.transferControlToOffscreen();
     this.renderWorker.postMessage({ t: 'init', canvas: surface, width: size.width, height: size.height, samples: this.samples(), ctrl: ctrl.buffer, port: channel.port2,
-      debug: (dev && dev.debug) || {}, smooth: !dev || dev.smooth !== false, frameCap: this.coarse, fps: this.settings.showFps === true }, this.drawsOnPage ? [] : [surface, channel.port2]);
+      debug: (dev && dev.debug) || {}, smooth: !dev || dev.smooth !== false, frameCap: this.coarse, fps: this.settings.showFps === true, page: this.drawsOnPage }, this.drawsOnPage ? [] : [surface, channel.port2]);
     this.gameWorker = new Worker(new URL('./web/worker.js', import.meta.url), { type: 'module' });
     this.gameWorker.onmessage = (e) => this.onGame(e.data);
     // a game worker that fails outside a race (its module did not load) fails every race after it

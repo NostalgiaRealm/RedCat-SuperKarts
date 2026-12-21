@@ -8,7 +8,8 @@
 //   P pause                     the game's own pause keeps the sound, as the original's 0x42f350 and the JS port's P
 //                               (pauseAudio false, main.js:769); the FPS counter hides (JS: shown only in its modes race
 //                               and viewer, main.js:865); after Space both are back
-//   focus pause                 window blur: "pauze" and silence (the AudioContext suspended), as the JS port's
+//   focus pause                 window blur: "pauze" and silence (the sink held: its output measured silent; the
+//                               AudioContext runs on, audio.js W2), as the JS port's
 //                               back('focus') -> DrivingView.suspend() pauses music and effects (main.js:741-747,
 //                               driving-view.js:388-402); the FPS counter hides; after Space the sound and the counter
 //                               are back
@@ -129,19 +130,21 @@ try {
   await wait(1500);
   const focus = await sample(page, 'focus pause');
   await page.screenshot({ path: join(out, 'focus-pause.png') });
-  // silence = the AudioContext suspended (its analysers keep their last 2048 samples, so rms is not 0 then)
-  expect(focus.waiting && focus.focusMuted && focus.context === 'suspended', 'focus pause: "pauze" and silence (AudioContext suspended)', focus);
+  // silence = the sink held (every source stopped where it was, audio.js) and nothing on the output; the AudioContext
+  // runs on (after 2.2.0, W2: resuming a suspended one froze Playwright's WebKit for as long as it had run)
+  const silent = (s) => s.held === true && s.context === 'running' && s.rms < 0.001;
+  expect(focus.waiting && focus.focusMuted && silent(focus), 'focus pause: "pauze" and silence (sink held, output silent)', focus);
   expect(!focus.fpsShown, 'focus pause: FPS counter hidden');
   // a press beside the picture (the runner's unlock on window) does not bring the sound back; one on the picture
   // would end the pause, as the JS port's main.js:851 does
   await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
   await wait(300);
   const clicked = await sample(page, 'focus pause, clicked');
-  expect(clicked.focusMuted && clicked.context === 'suspended', 'focus pause: a pointer press on the page leaves it silent', clicked);
+  expect(clicked.focusMuted && silent(clicked), 'focus pause: a pointer press on the page leaves it silent', clicked);
   await press(page, 'Space');
   await wait(1500);
   const afterFocus = await sample(page, 'after the focus pause');
-  expect(!afterFocus.waiting && !afterFocus.focusMuted && afterFocus.context === 'running' && afterFocus.music.playing && afterFocus.rms > 0.01, 'after the focus pause: the sound is back', afterFocus);
+  expect(!afterFocus.waiting && !afterFocus.focusMuted && afterFocus.context === 'running' && !afterFocus.held && afterFocus.music.playing && afterFocus.rms > 0.01, 'after the focus pause: the sound is back', afterFocus);
   expect(afterFocus.fpsShown, 'after the focus pause: FPS counter shows');
 
   // the page hidden and shown again: still "pauze" and silent until a key
@@ -156,11 +159,11 @@ try {
   await wait(800);
   const back = await sample(page, 'hidden page shown again');
   await page.screenshot({ path: join(out, 'hidden-back.png') });
-  expect(back.waiting && back.focusMuted && back.context === 'suspended', 'hidden page shown again: "pauze" and still silent', back);
+  expect(back.waiting && back.focusMuted && silent(back), 'hidden page shown again: "pauze" and still silent', back);
   await press(page, 'Space');
   await wait(1500);
   const afterHidden = await sample(page, 'after the hidden page');
-  expect(!afterHidden.waiting && afterHidden.context === 'running' && afterHidden.rms > 0.01, 'after a key: the sound is back', afterHidden);
+  expect(!afterHidden.waiting && afterHidden.context === 'running' && !afterHidden.held && afterHidden.rms > 0.01, 'after a key: the sound is back', afterHidden);
 
   // live music: 50, 0, 100
   const m100 = await sample(page, 'music 100');
@@ -214,7 +217,7 @@ try {
   await wait(1500);
   const flyFocus = await sample(fly, 'flight focus pause');
   await fly.screenshot({ path: join(out, 'flight-focus-pause.png') });
-  expect(flyFocus.waiting && flyFocus.focusMuted && flyFocus.context === 'suspended' && !flyFocus.fpsShown, 'flight focus pause: "pauze", silent, no FPS counter', flyFocus);
+  expect(flyFocus.waiting && flyFocus.focusMuted && silent(flyFocus) && !flyFocus.fpsShown, 'flight focus pause: "pauze", silent, no FPS counter', flyFocus);
   await press(fly, 'KeyX');
   await wait(1500);
   const flyBack = await sample(fly, 'flight after the pause');

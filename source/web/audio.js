@@ -9,10 +9,21 @@
 // When a sound starts, when it ends and where the music is are decided in the worker, on the race's clock.
 // One sink serves every race of the page (source/race-runner.js): reset() at the end of a race stops every sound
 // and the music and lets go of every buffer and node; the AudioContext stays.
+//
+// A hold (suspend(): the menu over a race, a focus pause, a hidden page, between races) silences the sink by stopping
+// every source where it is, and resume() starts them again from there: the sound's time stands still through a hold,
+// as the game's sound clock does (worker.js soundUs). The AudioContext itself is never suspended by the port (after 2.2.0,
+// W2 in docs/functional-parity.md): in Playwright's Linux WebKit 26 (GStreamer) AudioContext.resume() blocks the page
+// for about as long as the context has run before (a 13 s race: 11-14 s; a fresh context: 1 s), which froze the page
+// after the cogwheel, a focus pause and at the next race of a page. resume() still starts a context the browser holds
+// (one made before the player's first gesture).
 export function createAudioSink() {
   const AC = window.AudioContext || window.webkitAudioContext;
   let ctx = null, master = null, analyser = null, musicTap = null, effectsTap = null;
-  const bufs = new Map();      // id -> { pcm: { bytes, fmt, buffer } (shared by duplicates), fmt, gain, panL, panR, src, volume, pan, hz }
+  const bufs = new Map();      // id -> { pcm: { bytes, fmt, buffer } (shared by duplicates), fmt, gain, panL, panR, src, volume, pan, hz,
+                               //   at, from, rate (where src is: from seconds into the samples at context time at, at rate),
+                               //   wait: { offset, loop } (a play held: started at resume()) }
+  let held = false;
   const dbGain = (hundredths) => (hundredths <= -10000 ? 0 : Math.pow(10, hundredths / 2000));
   const ensure = () => {
     if (!ctx) {
@@ -56,11 +67,21 @@ export function createAudioSink() {
     b.panR.gain.value = b.pan < 0 ? dbGain(b.pan) : 1;
   };
   const stop = (b) => { if (b.src) { try { b.src.stop(); } catch (e) { /* already stopped */ } b.src.disconnect(); b.src = null; } };
+  /** Where a playing source is in its samples (seconds), or null when a one-shot has played to its end. */
+  const position = (b) => {
+    const d = b.src.buffer.duration;
+    let p = b.from + (ctx.currentTime - b.at) * b.rate;
+    if (b.src.loop) return d > 0 ? p % d : 0;
+    return p < d ? p : null;
+  };
   let decodedCount = 0;      // PCM buffers made (for checks: freed again by reset)
 
   // the music: one track at a time, decoded when it arrives; a run asked for before that starts when it is ready
   // (at, from: the context time it started and the track's place then, for checks: state().music.position)
-  const tune = { buffer: null, decoding: null, src: null, gain: null, volume: 0, want: null, name: '', at: 0, from: 0 };
+  // wait: the place (seconds) the track starts from at resume() (it played, or was asked to, during a hold); want.at is
+  // null while held (a run asked for before the decoding ended keeps its place through a hold)
+  const tune = { buffer: null, decoding: null, src: null, gain: null, volume: 0, want: null, wait: null, name: '', at: 0, from: 0 };
+  const wantedPlace = (want) => want.offset + (want.at === null ? 0 : ctx.currentTime - want.at);
   const tuneStop = () => { if (tune.src) { try { tune.src.stop(); } catch (e) { /* stopped */ } tune.src.disconnect(); tune.src = null; } };
   const tuneStart = (offset) => {
     tuneStop();
@@ -74,6 +95,49 @@ export function createAudioSink() {
     src.start(0, tune.from);
     tune.at = ctx.currentTime;
     tune.src = src;
+  };
+  /** An effect's samples from offset seconds on (looped or once), at its frequency. */
+  const startSource = (b, buffer, offset, loop) => {
+    stop(b);
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = loop;
+    b.rate = b.hz ? b.hz / b.fmt.rate : 1;
+    src.playbackRate.value = b.rate;
+    src.connect(b.gain);
+    src.start(0, offset);
+    b.at = ctx.currentTime; b.from = offset;
+    src.onended = () => { if (b.src === src) b.src = null; };
+    b.src = src;
+  };
+
+  /** The hold: every effect and the music stopped where they are (their places kept for release). */
+  const hold = () => {
+    if (held) return;
+    held = true;
+    if (!ctx) return;
+    for (const b of bufs.values()) {
+      if (!b.src) continue;
+      const p = position(b);
+      b.wait = p === null ? null : { offset: p, loop: b.src.loop };
+      stop(b);
+    }
+    if (tune.src) { tune.wait = Math.min(tune.from + ctx.currentTime - tune.at, tune.buffer.duration); tuneStop(); }
+    if (tune.want && tune.want.at !== null) tune.want = { offset: wantedPlace(tune.want), at: null };
+  };
+  /** The hold's end: everything that played (or was asked to during the hold) goes on from its place. */
+  const release = () => {
+    if (!held) return;
+    held = false;
+    if (!ctx) return;
+    for (const b of bufs.values()) {
+      if (!b.wait) continue;
+      const w = b.wait, buffer = b.pcm ? decoded(b.pcm) : null;
+      b.wait = null;
+      if (buffer) startSource(b, buffer, w.offset, w.loop);
+    }
+    if (tune.wait !== null) { const at = tune.wait; tune.wait = null; tuneStart(at); }
+    if (tune.want && tune.want.at === null) tune.want.at = ctx.currentTime;
   };
 
   const handlers = {
@@ -97,36 +161,50 @@ export function createAudioSink() {
       }
       applyPan(b);
       b.gain.gain.value = dbGain(b.volume);
-      const src = ctx.createBufferSource();
-      src.buffer = buffer;
-      src.loop = !!msg.loop;
-      src.playbackRate.value = b.hz ? b.hz / b.fmt.rate : 1;
-      src.connect(b.gain);
       const frame = b.fmt.channels * (b.fmt.bits >> 3);
-      src.start(0, ((msg.offset || 0) / frame) / b.fmt.rate);
-      src.onended = () => { if (b.src === src) b.src = null; };
-      b.src = src;
+      const offset = ((msg.offset || 0) / frame) / b.fmt.rate;
+      b.wait = null;
+      if (held) b.wait = { offset, loop: !!msg.loop };
+      else startSource(b, buffer, offset, !!msg.loop);
     },
-    stop: (msg) => stop(get(msg.id)),
+    stop: (msg) => { const b = get(msg.id); stop(b); b.wait = null; },
     volume: (msg) => { const b = get(msg.id); b.volume = msg.v; if (b.gain) b.gain.gain.value = dbGain(b.volume); },
     pan: (msg) => { const b = get(msg.id); b.pan = msg.v; applyPan(b); },
-    frequency: (msg) => { const b = get(msg.id); b.hz = msg.hz; if (b.src && b.fmt) b.src.playbackRate.value = msg.hz / b.fmt.rate; },
-    free: (msg) => { const b = bufs.get(msg.id); if (b) { stop(b); bufs.delete(msg.id); } },
+    frequency: (msg) => {
+      const b = get(msg.id);
+      b.hz = msg.hz;
+      if (b.src && b.fmt) {
+        // the place so far at the old rate, the rest at the new one
+        const p = position(b);
+        b.from = p === null ? b.src.buffer.duration : p; b.at = ctx.currentTime; b.rate = msg.hz / b.fmt.rate;
+        b.src.playbackRate.value = b.rate;
+      }
+    },
+    free: (msg) => { const b = bufs.get(msg.id); if (b) { stop(b); b.wait = null; bufs.delete(msg.id); } },
     'music-open': (msg) => {
       ensure();
       tuneStop();
       tune.buffer = null;
       tune.name = msg.name;
+      tune.wait = null;
       const job = tune.decoding = ctx.decodeAudioData(msg.bytes.buffer).then((buf) => {
         if (tune.decoding !== job) return;
         tune.buffer = buf;
         tune.decoding = null;
-        if (tune.want) tuneStart(tune.want.offset + (ctx.currentTime - tune.want.at));
+        const want = tune.want;
+        tune.want = null;
+        if (want) { const at = wantedPlace(want); if (held) tune.wait = at; else tuneStart(at); }
       }).catch((e) => console.warn('music', msg.name, e));
     },
-    'music-run': (msg) => { ensure(); if (tune.buffer) tuneStart(msg.offset); else tune.want = { offset: msg.offset, at: ctx.currentTime }; },
-    'music-pause': () => { tune.want = null; tuneStop(); },
-    'music-stop': () => { tune.want = null; tuneStop(); },
+    'music-run': (msg) => {
+      ensure();
+      tune.wait = null;
+      if (!tune.buffer) tune.want = { offset: msg.offset, at: held ? null : ctx.currentTime };
+      else if (held) tune.wait = msg.offset;
+      else tuneStart(msg.offset);
+    },
+    'music-pause': () => { tune.want = null; tune.wait = null; tuneStop(); },
+    'music-stop': () => { tune.want = null; tune.wait = null; tuneStop(); },
     'music-volume': (msg) => { tune.volume = msg.v; if (tune.gain) tune.gain.gain.value = dbGain(msg.v); },
   };
   const level = new Float32Array(2048);
@@ -134,6 +212,7 @@ export function createAudioSink() {
   const reset = () => {
     for (const b of bufs.values()) {
       stop(b);
+      b.wait = null;
       for (const n of [b.gain, b.panL, b.panR]) if (n) n.disconnect();
       b.gain = b.panL = b.panR = null;
       if (b.pcm) { b.pcm.bytes = null; b.pcm.buffer = null; b.pcm = null; }
@@ -142,13 +221,15 @@ export function createAudioSink() {
     decodedCount = 0;
     tuneStop();
     if (tune.gain) { tune.gain.disconnect(); tune.gain = null; }
-    tune.buffer = null; tune.decoding = null; tune.want = null; tune.name = ''; tune.volume = 0;
+    tune.buffer = null; tune.decoding = null; tune.want = null; tune.wait = null; tune.name = ''; tune.volume = 0;
   };
   return {
     handle: (list) => { for (const msg of list) { const h = handlers[msg.t]; if (h) h(msg); } },
     reset,
-    resume: () => { ensure(); if (ctx.state === 'suspended') ctx.resume().catch(() => {}); },
-    suspend: () => { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}); },
+    /** The hold ends (and a context the browser holds is started). */
+    resume: () => { ensure(); if (ctx.state === 'suspended') ctx.resume().catch(() => {}); release(); },
+    /** A hold: silence, every sound's place kept (see the header: the context is not suspended). */
+    suspend: hold,
     /**
      * For checks: what sounds now, and the loudness (RMS of the last 2048 samples) of the output (rms), of the music
      * alone (musicRms) and of the effects alone, the engine among them (effectsRms).
@@ -161,10 +242,11 @@ export function createAudioSink() {
         for (const v of level) sum += v * v;
         return Math.sqrt(sum / level.length);
       };
-      return { context: ctx ? ctx.state : 'none', effects: [...bufs.values()].filter((b) => b.src).length, buffers: bufs.size, decoded: [...bufs.values()].filter((b) => b.pcm && b.pcm.buffer).length,
-        // the track's place in seconds: its context's time stands still while it is suspended (a focus pause), as the
-        // game's sound clock does then (worker.js soundUs, dshow.js)
-        decodedTotal: decodedCount, music: { name: tune.name, playing: !!tune.src, loaded: !!tune.buffer, volume: tune.volume, position: tune.src ? +(tune.from + ctx.currentTime - tune.at).toFixed(3) : null },
+      return { context: ctx ? ctx.state : 'none', held, effects: [...bufs.values()].filter((b) => b.src).length, buffers: bufs.size, decoded: [...bufs.values()].filter((b) => b.pcm && b.pcm.buffer).length,
+        // the track's place in seconds; through a hold (a focus pause) the place it goes on from, which stands still as
+        // the game's sound clock does then (worker.js soundUs, dshow.js)
+        decodedTotal: decodedCount, music: { name: tune.name, playing: !!tune.src, loaded: !!tune.buffer, volume: tune.volume,
+          position: tune.src ? +(tune.from + ctx.currentTime - tune.at).toFixed(3) : held && tune.wait !== null ? +tune.wait.toFixed(3) : null },
         rms: rmsOf(analyser), musicRms: rmsOf(musicTap), effectsRms: rmsOf(effectsTap) };
     },
   };

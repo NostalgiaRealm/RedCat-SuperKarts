@@ -1,0 +1,88 @@
+{
+ "engine": "webkit",
+ "version": "26.0",
+ "base": "http://127.0.0.1:4199/redcatsuperkarts/",
+ "checks": [
+  {
+   "name": "the main menu in this engine (isolated, WebGL2)",
+   "ok": true,
+   "detail": {
+    "isolated": true,
+    "webgl2": true
+   }
+  },
+  {
+   "name": "the intro: a pad's Square (standard button 2) skips it at once",
+   "ok": true,
+   "detail": {
+    "skippedAt": 0.6
+   }
+  },
+  {
+   "name": "QuickRace Nederland: loads, drives, sounds, leaves",
+   "ok": false,
+   "error": "page.waitForFunction: Timeout 10000ms exceeded."
+  },
+  {
+   "name": "QuickRace Duitsland: loads, drives, sounds, leaves",
+   "ok": true,
+   "detail": {
+    "kmh": 164,
+    "audio": "running",
+    "rms": 0.0689,
+    "lit": 0.9976,
+    "drawsOnPage": true,
+    "picture": "1024x768"
+   }
+  },
+  {
+   "name": "QuickRace Engeland: loads, drives, sounds, leaves",
+   "ok": true,
+   "detail": {
+    "kmh": 157,
+    "audio": "running",
+    "rms": 0.174,
+    "lit": 0.9965,
+    "drawsOnPage": true,
+    "picture": "1024x768"
+   }
+  },
+  {
+   "name": "QuickRace Frankrijk: loads, drives, sounds, leaves",
+   "ok": false,
+   "error": "the picture is black: {\"width\":1024,\"height\":768,\"colours\":12,\"lit\":0.0017}"
+  },
+  {
+   "name": "QuickRace Spanje: loads, drives, sounds, leaves",
+   "ok": false,
+   "error": "the picture is black: {\"width\":1024,\"height\":768,\"colours\":12,\"lit\":0.0017}"
+  },
+  {
+   "name": "QuickRace Italië: loads, drives, sounds, leaves",
+   "ok": false,
+   "error": "the picture is black: {\"width\":1024,\"height\":768,\"colours\":12,\"lit\":0.0017}"
+  },
+  {
+   "name": "German: the chooser, Deutsch, one race with German files (data-de/), HUD and voices",
+   "ok": true,
+   "detail": {
+    "kmh": 161,
+    "audio": "running",
+    "rms": 0.1217,
+    "lit": 0.9867,
+    "html": "de",
+    "edition": "\"de\"",
+    "dataDeRequests": 29
+   }
+  },
+  {
+   "name": "no errors on the page",
+   "ok": true,
+   "detail": null
+  }
+ ],
+ "errors": [],
+ "requests": [],
+ "errorLog": [],
+ "ok": false
+}

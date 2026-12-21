@@ -85,7 +85,7 @@ the keyboard to swallow the Windows keys; the hook is never called). RaiseExcept
   restarts it). Playback runs on the virtual clock; durations come from the MP3 frame headers. In the browser both
   run on the sound's clock (`host.soundUs`, `source/web/worker.js`): the virtual clock less the game time that passed
   while the page held the sound (CTRL.HOLD SOUND: a focus pause, whose loop runs the clock in real time while the
-  page's AudioContext is suspended; a hidden page; the menu over the race), so the track ends and restarts where the
+  page's sound sink is held; a hidden page; the menu over the race), so the track ends and restarts where the
   page's does and a one-shot effect ends where it is heard, as the JS port's paused track and effects keep their
   place (`tools/check-audio.mjs`, music place). In Node the virtual clock itself.
 - **Joystick:** `winmm.js`, after Spookkasteel's. In the browser joystick 0 is a virtual one that is always
@@ -145,8 +145,12 @@ at their first play, duplicates sharing their original's, DirectSound volume and
 at the offset the worker's DirectShow graph is at. The game's pause (0x42f350) stops no sound (only its timers
 and a DirectShow poll, see the JS reconstruction's `tools/native-pause-audio-fixtures.py`), so engines and music
 go on under "pauze" as in the original. A focus pause (the runner presses P for a blur, a hidden page or a lost
-pad) is silent instead, as the JS reconstruction's: the page suspends its AudioContext until the game leaves its
-pause loop (`race-runner.js` focusMuted, CTRL_WAITING 1 -> 0).
+pad) is silent instead, as the JS reconstruction's: the page holds its sound sink until the game leaves its pause
+loop (`race-runner.js` focusMuted, CTRL_WAITING 1 -> 0). A hold (also the menu over the race, a hidden page and the
+time between races) stops every effect and the music where they are and starts them from there afterwards
+(`source/web/audio.js`); after 2.2.0 the AudioContext itself is no longer suspended, because WebKit's GStreamer backend
+blocked the page in `AudioContext.resume()` for about as long as the context had run (W2 in
+[functional-parity.md](functional-parity.md)).
 
 Music and effects levels changed during a race (the flight panel's Instellingen) reach the race through the page's
 control word CTRL.VOLUME and `source/host/live-volume.js`, which the game worker calls before a pass: the effects
