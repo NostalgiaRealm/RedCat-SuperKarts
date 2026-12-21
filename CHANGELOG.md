@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 2.2.1 — 2026-12-21
+
+**Fixes for WebKit browsers.** Saves and settings carry over. See the [2.2.1 release notes](docs/releases/2.2.1.md).
 
 ### Fixed
 
