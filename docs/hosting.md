@@ -176,6 +176,20 @@ and does not ask again, so the page stayed blank after 240 s. Counted with refus
 broken one. **A host can raise the limit for the game's folder** (or exempt `app/`, `data/` and `data-de/`): the
 cold start makes about 180 requests (Dutch) in about 15 s.
 
+### Version 2.2.3
+
+The release test starts at the real language chooser, selects a kart, plays the localized intro and opens a touch-enabled race. It checks the wheel, brake and bonus images once the player can use them. The counts include rejected requests and retries.
+
+| Profile and server policy | Through main menu | Through playable first race | Through second circuit | Requests refused |
+|---|---:|---:|---:|---:|
+| 2.2.3 Dutch, unlimited | 39 | 188 | 265 | 0 |
+| 2.2.3 Dutch, 30 per 5 seconds, HTTP 429 | 56 | 289 | 366 | 116 |
+| 2.2.3 German, 30 per 5 seconds, HTTP 503 | 53 | 293 | 412 | 108 |
+| 2.2.3 Dutch, 90-second outage at race start | 39 | 241 | 297 | 53 |
+| 2.2.1 Dutch, 30 per 5 seconds, HTTP 429 | 48 | 260 | 329 | 93 |
+
+Actual counts vary with timing and cache use. After the simulated outage, retrying from the menu restored the controls, sound and driving. [Unlimited control](../evidence/upgrade/staging-2.2.3/control.json), [Dutch 429](../evidence/upgrade/staging-2.2.3/limits-nl.json), [German 503](../evidence/upgrade/staging-2.2.3/limits-de.json), [outage](../evidence/upgrade/staging-2.2.3/blackout.json).
+
 ## On a server of your own
 
 Anyone can host the whole browser build: both languages, every script, the game module and all media are in

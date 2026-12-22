@@ -1,0 +1,156 @@
+{
+ "limit": 0,
+ "windowMs": 5000,
+ "status": 429,
+ "retryAfter": 0,
+ "blackout": 0,
+ "site": "dist/site",
+ "upstream": null,
+ "lang": "nl",
+ "phases": {
+  "menu": {
+   "requests": 39,
+   "refused": 0,
+   "archive": 0,
+   "peak": 39
+  },
+  "coldStart": {
+   "requests": 188,
+   "refused": 0,
+   "archive": 53,
+   "peak": 149
+  },
+  "afterRace": {
+   "requests": 206,
+   "refused": 0,
+   "archive": 53,
+   "peak": 149
+  },
+  "reopen": {
+   "requests": 207,
+   "refused": 0,
+   "archive": 53,
+   "peak": 149
+  },
+  "levelChange": {
+   "requests": 265,
+   "refused": 0,
+   "archive": 95,
+   "peak": 149
+  }
+ },
+ "checks": [
+  {
+   "name": "the main menu shows",
+   "ok": true,
+   "detail": "after 1.8 s"
+  },
+  {
+   "name": "every picture of the main menu loaded",
+   "ok": true,
+   "detail": "3 pictures"
+  },
+  {
+   "name": "the race starts and reaches racing (playable input)",
+   "ok": true,
+   "detail": "17.5 s from the first request"
+  },
+  {
+   "name": "the visible touch controls have decoded artwork",
+   "ok": true,
+   "detail": "[{\"src\":\"assets/touch/steering-wheel.svg\",\"visible\":true,\"width\":256},{\"src\":\"assets/touch/brake-pedal.svg\",\"visible\":true,\"width\":91},{\"src\":\"assets/touch/bonus.png\",\"visible\":true,\"width\":320}]"
+  },
+  {
+   "name": "the kart drives",
+   "ok": true,
+   "detail": "132 km/h"
+  },
+  {
+   "name": "the race sounds (engine and music on the output)",
+   "ok": true,
+   "detail": "context running, rms 0.1313, music rclemu00.dat playing"
+  },
+  {
+   "name": "the race acknowledges the finish command",
+   "ok": true,
+   "detail": "{\"page\":\"driving\",\"phase\":{\"waiting\":false,\"pauseKind\":0,\"phase\":3,\"flying\":false,\"focus\":false},\"active\":true,\"cheats\":true,\"held\":false,\"focus\":\"\"}"
+  },
+  {
+   "name": "the finished race is saved",
+   "ok": true,
+   "detail": "{\"PLAYER\":{\"finished\":1,\"damage\":0,\"tracktime\":0,\"position\":4,\"EUROSTARS\":0,\"FASTEST_LAP\":0},\"RACERS\":{\"0\":\"4,2,5852\",\"1\":\"1,1,5846\",\"2\":\"2,0,5846\",\"3\":\"3,3,5870\",\"4\":\"0,4,0\"},\"BEST TIMES\":{\"LAP_RECORD_E0\":268435455,\"RACE_RECORD_E0\":268435455,\"TIME_CHECK_COUNT_E0\":0}}"
+  },
+  {
+   "name": "the kept game files are the release's, byte for byte",
+   "ok": true,
+   "detail": "100 runs, 0 wrong "
+  },
+  {
+   "name": "opened again: the menu, the saved race and the settings are kept",
+   "ok": true,
+   "detail": "menu true, language \"nl\""
+  },
+  {
+   "name": "the next race (Duitsland: new files) starts too",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "no errors on the page",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "every request went to the server under test",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "requestsOutside": [],
+ "touchControls": [
+  {
+   "src": "assets/touch/steering-wheel.svg",
+   "visible": true,
+   "width": 256
+  },
+  {
+   "src": "assets/touch/brake-pedal.svg",
+   "visible": true,
+   "width": 91
+  },
+  {
+   "src": "assets/touch/bonus.png",
+   "visible": true,
+   "width": 320
+  }
+ ],
+ "waits1": {
+  "waits": 0,
+  "waitBytes": 0,
+  "waitMs": 0,
+  "lastWaits": [],
+  "requests": 100,
+  "bytes": 30810042,
+  "keptMb": 29.4
+ },
+ "waits2": {
+  "waits": 15,
+  "waitBytes": 1900544,
+  "waitMs": 45,
+  "lastWaits": [
+   "rcs.img@174637056+131072",
+   "rcs.img@174768128+131072",
+   "rcs.img@174899200+131072",
+   "rcs.img@175030272+131072",
+   "rcs.img@175161344+131072",
+   "rcs.img@175292416+131072",
+   "rcs.img@175423488+65536",
+   "rcs.img@49692672+131072"
+  ],
+  "requests": 120,
+  "bytes": 33282374,
+  "keptMb": 31.7
+ },
+ "errors": [],
+ "ok": true
+}

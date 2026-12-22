@@ -113,6 +113,8 @@ workflow on the repository's default branch. On a Mac of your own: the steps of 
 then `npm run dist:mac` (both architectures; ad-hoc signed, so macOS asks to confirm the first start: right-click,
 Open).
 
+During release verification, each hosted macOS job also starts its packaged executable with a disposable profile, checks the Brutus artwork on the chooser and visits both localized menus. The workflow logs record the architecture and outcome.
+
 ## From a clone of the release tag
 
 Everything a build needs is in the repository: the source, the recompiled module's inputs (`original-source/`), the

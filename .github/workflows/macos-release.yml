@@ -111,3 +111,12 @@ jobs:
           gh release upload "$RCSK_RELEASE_TAG" \
             "release/macos-$RCSK_BUILD_ARCH/"integrity-darwin-*.json \
             --repo "$GITHUB_REPOSITORY"
+      - name: Launch the packaged chooser and enter both editions
+        if: ${{ !inputs.skip_build_checks }}
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          bundle="release/macos-$RCSK_BUILD_ARCH"
+          exe=$(find "$bundle" -type f -path '*/RedCat SuperKarts.app/Contents/MacOS/RedCat SuperKarts')
+          test -x "$exe"
+          node tools/check-packaged-chooser.mjs "$exe"

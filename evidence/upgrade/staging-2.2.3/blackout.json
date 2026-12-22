@@ -1,0 +1,165 @@
+{
+ "limit": 0,
+ "windowMs": 5000,
+ "status": 429,
+ "retryAfter": 0,
+ "blackout": 90000,
+ "site": "dist/site",
+ "upstream": null,
+ "lang": "nl",
+ "phases": {
+  "menu": {
+   "requests": 39,
+   "refused": 0,
+   "archive": 0,
+   "peak": 39
+  },
+  "coldStart": {
+   "requests": 241,
+   "refused": 53,
+   "archive": 53,
+   "peak": 109
+  },
+  "afterRace": {
+   "requests": 259,
+   "refused": 53,
+   "archive": 53,
+   "peak": 109
+  },
+  "levelChange": {
+   "requests": 297,
+   "refused": 53,
+   "archive": 75,
+   "peak": 109
+  }
+ },
+ "checks": [
+  {
+   "name": "the main menu shows",
+   "ok": true,
+   "detail": "after 1.6 s"
+  },
+  {
+   "name": "every picture of the main menu loaded",
+   "ok": true,
+   "detail": "3 pictures"
+  },
+  {
+   "name": "the refused start says which file and status",
+   "ok": true,
+   "detail": "De race kon niet worden geladen: http://127.0.0.1:4625/redcatsuperkarts/app/889f9853be39/game/rcskspel.wasm: HTTP 429"
+  },
+  {
+   "name": "the menu stays usable after it",
+   "ok": true,
+   "detail": "countries after 65 s"
+  },
+  {
+   "name": "the race starts and reaches racing (playable input)",
+   "ok": true,
+   "detail": "107.6 s from the first request"
+  },
+  {
+   "name": "the blackout refused requests",
+   "ok": true,
+   "detail": "53 refused"
+  },
+  {
+   "name": "the visible touch controls have decoded artwork",
+   "ok": true,
+   "detail": "[{\"src\":\"blob:http://127.0.0.1:4625/f7dfdf2f-7e52-4dd8-8649-88de9b700bd4\",\"visible\":true,\"width\":256},{\"src\":\"assets/touch/brake-pedal.svg\",\"visible\":true,\"width\":91},{\"src\":\"assets/touch/bonus.png\",\"visible\":true,\"width\":320}]"
+  },
+  {
+   "name": "the kart drives",
+   "ok": true,
+   "detail": "126 km/h"
+  },
+  {
+   "name": "the race sounds (engine and music on the output)",
+   "ok": true,
+   "detail": "context running, rms 0.1323, music rclemu00.dat playing"
+  },
+  {
+   "name": "the race acknowledges the finish command",
+   "ok": true,
+   "detail": "{\"page\":\"driving\",\"phase\":{\"waiting\":false,\"pauseKind\":0,\"phase\":3,\"flying\":false,\"focus\":false},\"active\":true,\"cheats\":true,\"held\":false,\"focus\":\"\"}"
+  },
+  {
+   "name": "the finished race is saved",
+   "ok": true,
+   "detail": "{\"PLAYER\":{\"finished\":1,\"damage\":0,\"tracktime\":0,\"position\":4,\"EUROSTARS\":0,\"FASTEST_LAP\":0},\"RACERS\":{\"0\":\"4,3,5688\",\"1\":\"1,1,5681\",\"2\":\"2,0,5675\",\"3\":\"3,2,5687\",\"4\":\"0,4,0\"},\"BEST TIMES\":{\"LAP_RECORD_E0\":268435455,\"RACE_RECORD_E0\":268435455,\"TIME_CHECK_COUNT_E0\":0}}"
+  },
+  {
+   "name": "the kept game files are the release's, byte for byte",
+   "ok": true,
+   "detail": "100 runs, 0 wrong "
+  },
+  {
+   "name": "the next race (Duitsland: new files) starts too",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "no errors on the page (but the refused start's own)",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "every request went to the server under test",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "requestsOutside": [],
+ "busySeen": "countries",
+ "blackoutDone": true,
+ "touchControls": [
+  {
+   "src": "blob:http://127.0.0.1:4625/f7dfdf2f-7e52-4dd8-8649-88de9b700bd4",
+   "visible": true,
+   "width": 256
+  },
+  {
+   "src": "assets/touch/brake-pedal.svg",
+   "visible": true,
+   "width": 91
+  },
+  {
+   "src": "assets/touch/bonus.png",
+   "visible": true,
+   "width": 320
+  }
+ ],
+ "waits1": {
+  "waits": 0,
+  "waitBytes": 0,
+  "waitMs": 0,
+  "lastWaits": [],
+  "requests": 100,
+  "bytes": 30810042,
+  "keptMb": 29.4
+ },
+ "waits2": {
+  "waits": 14,
+  "waitBytes": 1769472,
+  "waitMs": 38,
+  "lastWaits": [
+   "rcs.img@174637056+131072",
+   "rcs.img@174768128+131072",
+   "rcs.img@174899200+131072",
+   "rcs.img@175030272+131072",
+   "rcs.img@175161344+131072",
+   "rcs.img@175292416+131072",
+   "rcs.img@175423488+65536",
+   "rcs.img@49692672+131072"
+  ],
+  "requests": 143,
+  "bytes": 41251110,
+  "keptMb": 39.3
+ },
+ "errors": [
+  "http://127.0.0.1:4625/redcatsuperkarts/app/889f9853be39/game/rcskspel.wasm: HTTP 429 Error: http://127.0.0.1:4625/redcatsuperkarts/app/889f9853be39/game/rcskspel.wasm: HTTP 429\n    at fetchOk (http://127.0.0.1:4625/redcatsuperkarts/app/889f9853be39/source/chunks/chunk-SYND3NUM.js:98:51)\n    at async fetchOk2 (http://127.0.0.1:4625/redcatsuperkarts/app/889f9853be39/source/web/worker.js:4928:13)\n    at async Promise.all (index 2)",
+  "http://127.0.0.1:4625/redcatsuperkarts/app/889f9853be39/game/rcskspel.wasm: HTTP 429"
+ ],
+ "ok": true
+}

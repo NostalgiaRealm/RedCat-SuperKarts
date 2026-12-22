@@ -1,0 +1,156 @@
+{
+ "limit": 30,
+ "windowMs": 5000,
+ "status": 429,
+ "retryAfter": 0,
+ "blackout": 0,
+ "site": "dist/site",
+ "upstream": null,
+ "lang": "nl",
+ "phases": {
+  "menu": {
+   "requests": 56,
+   "refused": 22,
+   "archive": 0,
+   "peak": 30
+  },
+  "coldStart": {
+   "requests": 282,
+   "refused": 98,
+   "archive": 69,
+   "peak": 30
+  },
+  "afterRace": {
+   "requests": 302,
+   "refused": 98,
+   "archive": 69,
+   "peak": 30
+  },
+  "reopen": {
+   "requests": 305,
+   "refused": 98,
+   "archive": 69,
+   "peak": 30
+  },
+  "levelChange": {
+   "requests": 372,
+   "refused": 110,
+   "archive": 119,
+   "peak": 30
+  }
+ },
+ "checks": [
+  {
+   "name": "the main menu shows",
+   "ok": true,
+   "detail": "after 1.7 s"
+  },
+  {
+   "name": "every picture of the main menu loaded",
+   "ok": true,
+   "detail": "3 pictures"
+  },
+  {
+   "name": "the race starts and reaches racing (playable input)",
+   "ok": true,
+   "detail": "46.2 s from the first request"
+  },
+  {
+   "name": "the limit refused requests",
+   "ok": true,
+   "detail": "98 of 282 refused"
+  },
+  {
+   "name": "the visible touch controls have decoded artwork",
+   "ok": true,
+   "detail": "[{\"src\":\"blob:http://127.0.0.1:4475/66d16e4a-3d31-4f61-b46d-1abcc83d1a28\",\"visible\":true,\"width\":256},{\"src\":\"blob:http://127.0.0.1:4475/1b44f57c-3528-4bde-a59e-e9b7ea54de16\",\"visible\":true,\"width\":91},{\"src\":\"blob:http://127.0.0.1:4475/28014a22-e470-42b8-bba5-5d66e0c741a2\",\"visible\":true,\"width\":320}]"
+  },
+  {
+   "name": "the kart drives",
+   "ok": true,
+   "detail": "133 km/h"
+  },
+  {
+   "name": "the race sounds (engine and music on the output)",
+   "ok": true,
+   "detail": "context running, rms 0.1311, music rclemu00.dat playing"
+  },
+  {
+   "name": "the finished race is saved",
+   "ok": true,
+   "detail": "{\"PLAYER\":{\"finished\":1,\"damage\":0,\"tracktime\":0,\"position\":4,\"EUROSTARS\":0,\"FASTEST_LAP\":0},\"RACERS\":{\"0\":\"4,2,10875\",\"1\":\"1,3,10898\",\"2\":\"2,1,10874\",\"3\":\"3,0,10874\",\"4\":\"0,4,0\"},\"BEST TIMES\":{\"LAP_RECORD_E0\":268435455,\"RACE_RECORD_E0\":268435455,\"TIME_CHECK_COUNT_E0\":0}}"
+  },
+  {
+   "name": "the kept game files are the release's, byte for byte",
+   "ok": true,
+   "detail": "100 runs, 0 wrong "
+  },
+  {
+   "name": "opened again: the menu, the saved race and the settings are kept",
+   "ok": true,
+   "detail": "menu true, language \"nl\""
+  },
+  {
+   "name": "the next race (Duitsland: new files) starts too",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "no errors on the page",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "every request went to the server under test",
+   "ok": true,
+   "detail": ""
+  }
+ ],
+ "requestsOutside": [],
+ "touchControls": [
+  {
+   "src": "blob:http://127.0.0.1:4475/66d16e4a-3d31-4f61-b46d-1abcc83d1a28",
+   "visible": true,
+   "width": 256
+  },
+  {
+   "src": "blob:http://127.0.0.1:4475/1b44f57c-3528-4bde-a59e-e9b7ea54de16",
+   "visible": true,
+   "width": 91
+  },
+  {
+   "src": "blob:http://127.0.0.1:4475/28014a22-e470-42b8-bba5-5d66e0c741a2",
+   "visible": true,
+   "width": 320
+  }
+ ],
+ "waits1": {
+  "waits": 0,
+  "waitBytes": 0,
+  "waitMs": 0,
+  "lastWaits": [],
+  "requests": 100,
+  "bytes": 30810042,
+  "keptMb": 29.4
+ },
+ "waits2": {
+  "waits": 14,
+  "waitBytes": 1769472,
+  "waitMs": 110,
+  "lastWaits": [
+   "rcs.img@174637056+131072",
+   "rcs.img@174768128+131072",
+   "rcs.img@174899200+131072",
+   "rcs.img@175030272+131072",
+   "rcs.img@175161344+131072",
+   "rcs.img@175292416+131072",
+   "rcs.img@175423488+65536",
+   "rcs.img@49692672+131072"
+  ],
+  "requests": 119,
+  "bytes": 33151302,
+  "keptMb": 31.6
+ },
+ "errors": [],
+ "ok": true
+}
