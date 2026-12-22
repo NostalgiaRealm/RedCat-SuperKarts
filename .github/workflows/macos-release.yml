@@ -33,7 +33,7 @@ concurrency:
 jobs:
   package:
     name: macOS ${{ matrix.arch }}
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 60
     permissions:
       contents: write
@@ -112,7 +112,7 @@ jobs:
             "release/macos-$RCSK_BUILD_ARCH/"integrity-darwin-*.json \
             --repo "$GITHUB_REPOSITORY"
       - name: Launch the packaged chooser and enter both editions
-        if: ${{ !inputs.skip_build_checks }}
+        if: ${{ !inputs.skip_build_checks && matrix.arch == 'x64' }}
         timeout-minutes: 5
         run: |
           set -euo pipefail
@@ -120,3 +120,40 @@ jobs:
           exe=$(find "$bundle" -type f -path '*/RedCat SuperKarts.app/Contents/MacOS/RedCat SuperKarts')
           test -x "$exe"
           node tools/check-packaged-chooser.mjs "$exe"
+
+  arm64-startup:
+    name: Open released Apple Silicon app on ARM
+    needs: package
+    runs-on: macos-15
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    env:
+      RCSK_BUILD_ARCH: arm64
+      RCSK_RELEASE_TAG: ${{ inputs.tag }}
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+    steps:
+      - name: Check out the frozen release test
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+      - name: Install Node.js 24
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Launch the exact ZIP attached to the draft
+        timeout-minutes: 10
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          mkdir arm64-release
+          gh release download "$RCSK_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            -p '*-mac-arm64.zip' -D arm64-release
+          ditto -x -k arm64-release/*.zip arm64-release
+          node tools/check-packaged-chooser.mjs "arm64-release/RedCat SuperKarts.app/Contents/MacOS/RedCat SuperKarts"
