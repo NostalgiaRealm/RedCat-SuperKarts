@@ -174,3 +174,28 @@ test('a short cached 206 is replaced with the exact requested range', async () =
   const attempts = [{ Range: 'bytes=4-6' }, { Range: 'bytes=4-6', 'Cache-Control': 'no-cache' }];
   assert.deepEqual(syncRequests, [...attempts, ...attempts]);
 });
+
+test('cancel a range-capable whole response before reading it and retry the same range once', async () => {
+  const files = new GameFiles(name => name, manifest, null);
+  const f = { name: 'big.img', size: 200 };
+  for (const ignoresRange of [false, true]) {
+    const calls = [];
+    let cancelled = 0;
+    globalThis.fetch = async (url, opts) => {
+      calls.push({ url, cache: opts.cache, range: opts.headers.Range });
+      if (!opts.cache) {
+        const stream = new ReadableStream({ cancel() { cancelled++; } });
+        return new Response(stream, { status: 200, headers: { 'Accept-Ranges': 'bytes' } });
+      }
+      return ignoresRange
+        ? new Response(img, { status: 200, headers: { 'Accept-Ranges': 'bytes' } })
+        : new Response(img.slice(4, 7), { status: 206, headers: { 'Content-Range': 'bytes 4-6/200' } });
+    };
+    assert.deepEqual(await files.get(f, [4, 7]), ignoresRange ? img : img.slice(4, 7));
+    assert.deepEqual(await files.partFetch({ url: 'big.img', size: 200 }, 4, 7), img.slice(4, 7));
+    assert.equal(cancelled, 2);
+    assert.deepEqual(calls.map(c => [c.cache, c.range]), [
+      [undefined, 'bytes=4-6'], ['reload', 'bytes=4-6'], [undefined, 'bytes=4-6'], ['reload', 'bytes=4-6'],
+    ]);
+  }
+});

@@ -188,9 +188,24 @@ try {
     const sound = await page.evaluate(() => window.rcsk.runner.audioState?.() || null);
     check('the race sounds (engine and music on the output)', sound && sound.context === 'running' && sound.rms > 0.001, sound ? `context ${sound.context}, rms ${sound.rms.toFixed(4)}, music ${sound.music?.name || '-'} ${sound.music?.playing ? 'playing' : 'not playing'}` : 'no audio state');
     // finish and save (the race's own cheat, ?cheats)
-    await page.keyboard.down('Control'); await page.keyboard.down('KeyF'); await page.keyboard.down('KeyI');
-    await page.waitForTimeout(150);
-    await page.keyboard.up('KeyI'); await page.keyboard.up('KeyF'); await page.keyboard.up('Control');
+    // Give the race time to sample the chord and release it before checking the
+    // finish phase. Slow or busy workers can miss a single 150 ms press.
+    const finished = () => window.rcsk.state.page !== 'driving' || Atomics.load(window.rcsk.runner.ctrl, 4) === 3;
+    for (let attempt = 0; attempt < 5 && !await page.evaluate(finished); attempt++) {
+      await page.keyboard.down('Control'); await page.keyboard.down('KeyF'); await page.keyboard.down('KeyI');
+      await page.waitForTimeout(500);
+      await page.keyboard.up('KeyI'); await page.keyboard.up('KeyF'); await page.keyboard.up('Control');
+      await until(finished, null, 3000).catch(() => {});
+    }
+    const finishState = await page.evaluate(() => ({
+      page: window.rcsk.state.page, phase: window.rcsk.runner.gameState(), active: window.rcsk.runner.active,
+      cheats: window.rcsk.runner.cheats, held: window.rcsk.runner.menuHeld, focus: document.activeElement?.id,
+    }));
+    check('the race acknowledges the finish command', await page.evaluate(finished), JSON.stringify(finishState));
+    for (let i = 0; i < 20 && await page.evaluate(() => window.rcsk.state.page === 'driving'); i++) {
+      await page.waitForTimeout(1000);
+      await page.keyboard.press('Enter');
+    }
     const debrief = await form('TFRMDEBRIEF', 90000).then(() => true, () => false);
     const save = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || 'null'), lang === 'de' ? 'rcsk.de.race-save.v1' : 'rcsk.race-save.v1');
     check('the finished race is saved', debrief && save?.lastResult?.PLAYER?.finished === 1, JSON.stringify(save?.lastResult || null));

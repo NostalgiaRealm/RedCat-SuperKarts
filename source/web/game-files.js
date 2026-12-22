@@ -45,6 +45,18 @@ function readOptions(range, refresh) {
   return options;
 }
 
+// If-Range may have been added by the browser for a partly cached archive. After
+// a validator change nginx returns an entire 200. Cancel it as soon as its headers
+// arrive, then ask for the original range directly; a host ignoring that request
+// can still supply its whole representation.
+async function readFile(url, range, refresh, size) {
+  const response = await fetchOk(url, readOptions(range, refresh));
+  if (!range || refresh || response.status !== 200 || range[1] - range[0] >= size ||
+      !/^bytes$/i.test(response.headers.get('Accept-Ranges') || '')) return response;
+  await response.body?.cancel();
+  return fetchOk(url, readOptions(range, true));
+}
+
 function readSync(url, range, refresh) {
   return syncGet(url, xhr => {
     xhr.responseType = 'arraybuffer';
@@ -200,7 +212,7 @@ export class GameFiles {
     for (let t = 0; t < TRIES; t++) {
       if (t) await sleep(t * 500);
       try {
-        const r = await fetchOk(this.url(f.name), readOptions(range, refresh));
+        const r = await readFile(this.url(f.name), range, refresh, f.size);
         const b = new Uint8Array(await r.arrayBuffer());
         const bad = answerProblem(f, range, r.status, r.headers.get('Content-Range'), b.length);
         if (bad) { refresh = true; error = new Error(bad); continue; }
@@ -291,7 +303,7 @@ export class GameFiles {
     for (let t = 0; t < TRIES; t++) {
       if (t) await sleep(t * 500);
       try {
-        const r = await fetchOk(url, readOptions([a, b], refresh));
+        const r = await readFile(url, [a, b], refresh, size);
         const bytes = new Uint8Array(await r.arrayBuffer());
         const bad = answerProblem(f, [a, b], r.status, r.headers.get('Content-Range'), bytes.length);
         if (bad) { refresh = true; error = new Error(bad); continue; }

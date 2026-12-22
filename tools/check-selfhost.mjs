@@ -137,10 +137,15 @@ try {
     const runs = [['nl', ['--limit', '0', '--reopen']], ['de', ['--limit', '0', '--lang', 'de', '--reopen']], ['nl-limit-30', ['--limit', '30']]];
     for (const [name, args] of runs) {
       const json = path.join(OUT, `browser-${name}.json`);
+      fs.rmSync(json, { force: true });
       const r = spawnSync(process.execPath, [path.join(ROOT, 'tools', 'check-rate-limit.mjs'), '--upstream', String(PORT), '--prefix', PREFIX, '--port', '8197', ...args, '--json', json], { encoding: 'utf8', timeout: 900000 });
       const out = fs.existsSync(json) ? JSON.parse(fs.readFileSync(json, 'utf8')) : null;
       result.runs[name] = out;
-      const failedChecks = out ? out.checks.filter((c) => !c.ok).map((c) => c.name) : ['no result: ' + (r.stderr || '').trim().split('\n').at(-1)];
+      const failureLog = `browser-${name}-failure.log`;
+      if (r.status !== 0 || !out) {
+        fs.writeFileSync(path.join(OUT, failureLog), [r.stdout, r.stderr, r.error?.message].filter(Boolean).join('\n'));
+      }
+      const failedChecks = out ? out.checks.filter((c) => !c.ok).map((c) => c.name) : ['browser check did not finish, see ' + failureLog];
       check(`a fresh browser through this nginx (${name}): ${out ? out.checks.length : 0} checks`, r.status === 0 && failedChecks.length === 0, failedChecks.join('; ') || JSON.stringify(out.phases.coldStart));
     }
     // the game files came from this copy, by ranges
