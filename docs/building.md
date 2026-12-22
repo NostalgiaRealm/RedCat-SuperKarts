@@ -39,7 +39,6 @@ Node.js 24 and npm. Once: `npm ci` (it also restores the original game files, se
 
 ```bash
 npm run package                 # dist/site (docs/hosting.md)
-npm version 2.0.0 --no-git-tag-version   # or by hand: package.json, then npm run version:sync (source/version.js)
 npm run dist:linux              # AppImage and tar.gz, x64
 npm run dist:win                # NSIS installer and zip, x64 (cross-built on Linux)
 ```
@@ -102,10 +101,10 @@ that its packaged site has the Linux build's `gameTreeSha256` (one commit builds
 takes the commit's time). Steps for a release, after the Linux and Windows packages are built from the tagged commit:
 
 ```bash
-git tag v2.2.1 && git push origin v2.2.1
-gh release create v2.2.1 --draft --title 'RedCat SuperKarts 2.2.1' --notes-file NOTES.md   # the release notes
-gh workflow run macos-release.yml -f tag=v2.2.1 \
-  -f game_tree_sha256=$(node -p "require('./release/2.2.1/integrity-linux-x64.json').gameTreeSha256")
+git tag v2.2.2 && git push origin v2.2.2
+gh release create v2.2.2 --draft --title 'RedCat SuperKarts 2.2.2' --notes-file NOTES.md   # the release notes
+gh workflow run macos-release.yml -f tag=v2.2.2 \
+  -f game_tree_sha256=$(node -p "require('./release/2.2.2/integrity-linux-x64.json').gameTreeSha256")
 gh run watch                    # the two jobs upload the DMGs, ZIPs and integrity-darwin-*.json to the draft
 ```
 
@@ -122,10 +121,11 @@ menu's assets (`public/assets/`, `public/assets-de/`), the original race files (
 file and the packaging configuration. No CD, no account, no signing key. Node.js 24 (with npm), git, about 2 GB free.
 
 ```bash
-git clone --branch v2.2.1 --depth 1 https://github.com/NostalgiaRealm/RedCat-SuperKarts.git
+git clone --branch v2.2.2 --depth 1 https://github.com/NostalgiaRealm/RedCat-SuperKarts.git
 cd RedCat-SuperKarts
 npm ci                          # dependencies; restores game-data/ and checks every file by SHA-256
 npm run package                 # dist/site: the whole browser build (both languages)
+npx playwright install chromium # for the optional browser check
 npm run package:check           # optional: serves it and plays two races in headless Chromium
 ```
 

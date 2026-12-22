@@ -12,16 +12,26 @@
   <link rel="stylesheet" href="source/style.css">
 </head>
 <body>
-  <!-- recomp: the language chooser (source/chooser.js), as Alex Builds His Farm's -->
-  <main id="chooser" hidden>
-    <article class="card">
-      <div class="art"><img src="assets/textures/e00_a_hi.tga.png" alt=""><img class="brand" src="assets/menu/mn_0003x.png" alt="SuperKarts"></div>
-      <section class="languages" aria-labelledby="chooser-title">
-        <h1 id="chooser-title">RedCat SuperKarts</h1>
-        <fieldset><legend id="chooser-prompt">Kies je taal</legend><div id="chooser-options"></div></fieldset>
-        <button id="chooser-play" class="primary">Spelen <span aria-hidden="true">→</span></button>
+  <main id="chooser" aria-labelledby="chooser-title" hidden>
+    <div class="starting-grid">
+      <header class="start-arch">
+        <h1 id="chooser-title"><img class="grid-title" width="848" height="397" fetchpriority="high" alt="RedCat SuperKarts" draggable="false"></h1>
+        <h2 id="chooser-prompt" aria-live="polite"><span lang="nl">Kies je taal</span><i aria-hidden="true"></i><span lang="de">Sprache wählen</span></h2>
+        <div class="starting-signal" aria-hidden="true"></div>
+      </header>
+      <section class="grid-lanes" aria-labelledby="chooser-prompt">
+        <div id="chooser-options">
+          <button type="button" class="grid-kart" data-edition="nl" lang="nl">
+            <span class="kart-image"></span>
+            <span class="kart-plate"><span>Nederlands</span></span>
+          </button>
+          <button type="button" class="grid-kart" data-edition="de" lang="de">
+            <span class="kart-image"></span>
+            <span class="kart-plate"><span>Deutsch</span></span>
+          </button>
+        </div>
       </section>
-    </article>
+    </div>
   </main>
   <button id="language-switch" type="button" aria-label="Taal" hidden>文 / A</button>
   <main id="app" hidden>
@@ -36,17 +46,17 @@
     </section>
     <div id="touch-controls" aria-label="Aanraakbediening" data-i18n-aria-label="touchControls" hidden>
       <div id="touch-wheel" role="group" aria-label="Stuur: links en rechts sturen, boven gas geven, onder achteruit" data-i18n-aria-label="touchWheel" aria-describedby="touch-wheel-help" tabindex="0">
-        <img src="assets/touch/steering-wheel.svg" alt="" draggable="false">
+        <img loading="lazy" src="assets/touch/steering-wheel.svg" alt="" draggable="false">
         <span class="touch-wheel-forward" aria-hidden="true" data-i18n="touchForward">▲ Gas</span>
         <span class="touch-wheel-reverse" aria-hidden="true" data-i18n="touchReverse">Achteruit ▼</span>
       </div>
       <span id="touch-wheel-help" class="visually-hidden" data-i18n="touchWheelHelp">Houd het stuur vast. Beweeg je vinger naar links of rechts om te sturen, naar boven om gas te geven en naar beneden om te remmen en achteruit te rijden.</span>
       <div class="touch-actions">
         <button id="touch-brake" aria-label="Rem (Alt)" title="Rem — dezelfde handrem als Alt" data-i18n-aria-label="touchBrakeLabel" data-i18n-title="touchBrakeTitle">
-          <img src="assets/touch/brake-pedal.svg" alt="" draggable="false"><span aria-hidden="true" data-i18n="touchBrake">Rem</span>
+          <img loading="lazy" src="assets/touch/brake-pedal.svg" alt="" draggable="false"><span aria-hidden="true" data-i18n="touchBrake">Rem</span>
         </button>
         <button id="touch-bonus" aria-label="Gebruik bonus (Ctrl)" title="Gebruik bonus" data-i18n-aria-label="touchBonusLabel" data-i18n-title="touchBonusTitle">
-          <img src="assets/touch/bonus.png" alt="" draggable="false"><span aria-hidden="true" data-i18n="touchBonus">Bonus</span>
+          <img loading="lazy" src="assets/touch/bonus.png" alt="" draggable="false"><span aria-hidden="true" data-i18n="touchBonus">Bonus</span>
         </button>
       </div>
       <button id="touch-stop" aria-label="Stoppen (Esc)" data-i18n-aria-label="touchStopLabel"><span data-i18n="quit">Stoppen</span></button>

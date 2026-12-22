@@ -25,7 +25,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const opt = (n, d) => { const k = process.argv.indexOf('--' + n); return k < 0 ? d : process.argv[k + 1]; };
 const OUT = resolve(opt('out', join(ROOT, 'evidence', 'representative')));
 fs.mkdirSync(OUT, { recursive: true });
-const { chromium } = await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE || join(ROOT, '..', 'RedCat Superkarts', 'node_modules', 'playwright', 'index.mjs')).href);
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
 let server = null, BASE = opt('url', '');
 if (!BASE) {
   const { serveSite } = await import('./serve-site.mjs');
@@ -253,7 +253,7 @@ try {
     attach(page);
     await page.goto(BASE);
     await until(() => !document.getElementById('chooser').hidden, null, 60000);
-    const chosen = await page.evaluate(() => document.querySelector('#chooser-options input:checked')?.value || null);
+    const chosen = await page.evaluate(() => document.activeElement?.dataset.edition);
     await shot('5-chooser');
     await page.keyboard.press('Enter');
     await until(() => !document.getElementById('intro').hidden || !!document.querySelector('#screen:not([hidden]) [data-form=TFRMMAIN]'), null, 120000);

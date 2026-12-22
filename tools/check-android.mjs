@@ -20,7 +20,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import os from 'node:os';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const { chromium } = await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE || join(ROOT, '..', 'RedCat Superkarts', 'node_modules', 'playwright', 'index.mjs')).href);
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
 const opt = (n, d) => { const k = process.argv.indexOf('--' + n); return k < 0 ? d : process.argv[k + 1]; };
 const PORT = Number(opt('port', 4197));
 const OUT = resolve(opt('out', join(ROOT, 'evidence', 'android')));
@@ -133,7 +133,7 @@ try {
     await page.goto(base);
     await until(() => !document.getElementById('chooser').hidden);
     mark.chooser = Date.now() - t0; screencap('slow-1-chooser');
-    await tapEl('#chooser-options input[value=nl]'); await tapEl('#chooser-play');
+    await tapEl('#chooser-options button[data-edition=nl]');
     await until(() => !document.getElementById('intro').hidden && !document.getElementById('movie').paused);
     mark.intro = Date.now() - t0; screencap('slow-2-intro');
     await sleep(1500);

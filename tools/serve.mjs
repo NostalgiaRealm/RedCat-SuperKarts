@@ -20,7 +20,7 @@ const PORT = Number(process.env.PORT || 4190);
 const TYPES = {
   '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.mp4': 'video/mp4', '.ttf': 'font/ttf', '.ico': 'image/x-icon', '.svg': 'image/svg+xml',
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png',
+  '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.wasm': 'application/wasm', '.png': 'image/png', '.webp': 'image/webp',
 };
 // The menu's prepared assets (art, forms, fonts, voices, movies, help) are this project's public/assets, the part of the
 // JS reconstruction's that the menu uses (tools/build-assets.mjs). Its public/assets (read-only; SUPERKARTS_ASSETS

@@ -38,7 +38,7 @@ const lang = opt('lang', 'nl');
 const upstream = Number(opt('upstream', 0));
 const reopen = process.argv.includes('--reopen');
 const INNER = upstream || Number(opt('inner-port', 4194)), PORT = Number(opt('port', 4195));
-const { chromium } = await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE || join(ROOT, '..', 'RedCat Superkarts', 'node_modules', 'playwright', 'index.mjs')).href);
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
 
 // --- the proxy ---
 const times = [];
@@ -99,7 +99,23 @@ try {
   const phase = (name) => { result.phases[name] = { ...counts }; console.log('     ', name, JSON.stringify(counts)); };
   const t0 = Date.now();
 
-  await page.goto(BASE + `?lang=${lang}&skipIntro&cheats`);
+  async function launchEdition() {
+    await page.locator('#chooser').waitFor();
+    const choice = page.locator(`#chooser-options button[data-edition=${lang}]`);
+    if (await choice.count()) {
+      await choice.click();
+    } else {
+      await page.locator(`#chooser-options input[value=${lang}]`).check();
+      await page.locator('#chooser-play').click();
+    }
+    await until(() => !document.getElementById('intro').hidden || !!document.querySelector('#screen:not([hidden]) [data-form=TFRMMAIN]'));
+    if (await page.locator('#intro').isVisible()) {
+      await page.waitForTimeout(1000);
+      await page.keyboard.press('Space');
+    }
+  }
+  await page.goto(BASE + '?cheats');
+  await launchEdition();
   const menu = await form('TFRMMAIN', 240000).then(() => true, () => false);
   check('the main menu shows', menu, `after ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   await page.waitForTimeout(1500);
@@ -193,6 +209,7 @@ try {
     if (reopen) {
       const before = await page.evaluate(() => ({ settings: localStorage.getItem('rcsk.settings.v1'), lang: localStorage.getItem('rcsk.language.v1') }));
       await page.reload();
+      await launchEdition();
       const menuAgain = await form('TFRMMAIN', 120000).then(() => true, () => false);
       const after = await page.evaluate((k) => ({ save: JSON.parse(localStorage.getItem(k) || 'null'), settings: localStorage.getItem('rcsk.settings.v1'), lang: localStorage.getItem('rcsk.language.v1') }), lang === 'de' ? 'rcsk.de.race-save.v1' : 'rcsk.race-save.v1');
       check('opened again: the menu, the saved race and the settings are kept', menuAgain && after.save?.lastResult?.PLAYER?.finished === 1 && after.settings === before.settings && after.settings, `menu ${menuAgain}, language ${after.lang}`);

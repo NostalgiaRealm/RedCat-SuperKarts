@@ -7,6 +7,59 @@ configurations below and, for a website release, the upgrade and request-limit c
 circuit, mode, difficulty, Adventure event and edition) was not done and is not required.** Intentional changes are
 listed in [intentional-differences.md](intentional-differences.md); this page links them rather than repeating them.
 
+## 2.2.2
+
+The public release packages the corrected starting grid shown below. The previous published version, 2.2.1, used a two-step language selector. The missing ears only affected an intermediate development build. [Release notes](releases/2.2.2.md).
+
+Independent hosting regression: with the old Nginx example a missing immutable file returned 404 with `Cache-Control: public, max-age=31536000, immutable`. An out-of-bounds range could inherit that cache policy too. The new example returns 404 and 416 with a single `Cache-Control: no-store`, preserves the representation length on 416 and serves exact uncompressed ranges. The self-host test checks the entry point, app, original data and both editions’ asset directories with identity and gzip accepted. [Standalone Nginx configuration](nginx-selfhost.conf).
+
+## Starting-grid language chooser (local build, 2026-12-22)
+
+The retail discs each start in their own language. The combined port now lets players click either kart or its language plate to launch that edition. RedCat takes the Dutch lane and Brutus takes the German lane. The five red lamps turn green while the chosen edition loads. The menu’s language button returns to the grid with the last edition focused.
+
+### Brutus’s head on the German kart
+
+Opening the language chooser in local build `8fbacc96cfae` showed Brutus with his ears missing and the back of his head cut away. On the retail circuit illustration the dark blue race backdrop runs into his blue fur. The first cutout followed that boundary through his head. The repair in local build `0b68426eb165` retraces the near ear, its stalk, the back of the head and the eyebrows from the circuit illustration. The crown and far ear come from Brutus’s close-up at 1:24 in the original intro. The packaging step includes the finished WebP. The chooser does not load the movie to draw Brutus.
+
+The [before-and-after close-ups](../evidence/chooser/brutus/head-comparison.png) show the repaired outline against the sky on [desktop](../evidence/chooser/brutus/desktop.jpg) and against the asphalt on a [phone](../evidence/chooser/brutus/portrait.jpg). The chooser check decodes the Deutsch button’s actual WebP and samples ten small areas on the ears, their stalks, the scalp and the surrounding transparent space. Seven failed on the [previous build](../evidence/chooser/brutus/baseline.json). All ten passed on the repaired build in Chromium, Firefox and WebKit. Each engine also opened both language menus and recovered the Dutch Adventure profile after reopening. [Chromium report](../evidence/chooser/brutus/chromium.json), [Firefox report](../evidence/chooser/brutus/firefox.json), [WebKit report](../evidence/chooser/brutus/webkit.json).
+
+The local website and the unpacked Linux and Windows apps contain the same 426 × 299 WebP (SHA-256 `5f08cff41ab456dbed63a3d6c9d3c4df5c01783d3cc9129ee91a4c3c8bacf306`). Both desktop apps showed the corrected silhouette on startup and reached both localized menus offline. Windows ran under Wine 11.23. All 65 shared unit tests and 52 browser package checks passed. [Linux startup](../evidence/chooser/brutus/desktop/linux/chooser.png), [Windows startup](../evidence/chooser/brutus/desktop/windows/cold-before-input.png), [package check](../evidence/chooser/brutus/package-check.json).
+
+Chrome 124 on an Android 15 emulator decoded the same artwork at native and compact screen sizes and opened both editions by touch after rotation. The screenshots show the full ears in each orientation. [Native phone report](../evidence/chooser/brutus/android/native-report.json), [compact phone report](../evidence/chooser/brutus/android/compact-report.json).
+
+Starting from the corrected chooser, Chromium drove all six QuickRace circuits and one German race with localized HUD and sound. A fresh Dutch Adventure profile failed the first qualification, retried and took third using the race’s finish key after three driven laps. Reopening kept the next event, records, unlocks and settings. [Circuit checks](../evidence/chooser/brutus/race-smoke.json), [Adventure and save check](../evidence/chooser/brutus/representative.json).
+
+### Initial chooser implementation
+
+| Check | Result on packaged revision `8fbacc96cfae` |
+|---|---|
+| Artwork and layout | Compared the [new grid](../evidence/chooser/desktop.jpg) with the [native-style Dutch menu](../evidence/chooser/dutch-menu.jpg). Captured a [portrait grid](../evidence/chooser/portrait.jpg) and a [landscape grid](../evidence/chooser/landscape.jpg). All ten browser viewport checks fit without scrolling, including 667 × 220. |
+| Edition launch and progress | Chromium 145, Firefox 146 and WebKit 26 each played both localized menu greetings, created a Dutch Adventure profile, switched editions and reopened with the saved profile and separate German slots. Mouse, keyboard, touch and simulated controller input worked. The tests also check reduced motion. [Chromium](../evidence/chooser/chromium.json), [Firefox](../evidence/chooser/firefox.json), [WebKit](../evidence/chooser/webkit.json). |
+| Mobile Chrome | On the Android 15 emulator, Chrome 124 launched both localized intros and main menus by touch. Returning to the grid restored focus. Both button hit areas remained fully visible through rotation at native and compact sizes. [Native](../evidence/chooser/android/native-report.json), [compact](../evidence/chooser/android/compact-report.json). |
+| Before selection | A cold Chromium desktop visit fetched 593,340 response-body bytes in 14 requests. Rotating to portrait added its 44,530-byte circuit view. The chooser fetched no race data, intro movies or edition-specific audio. |
+| Browser export | All 52 package checks passed, including references in the revisioned scripts and styles, asset and range handling, two races and a second visit. [Package check](../evidence/chooser/package-check.json). |
+| Racing after launch | Chromium drove all six QuickRace circuits and one German race. Input, rendering, sound, fullscreen and resize passed. [Circuit results](../evidence/chooser/race-smoke.json). |
+| Offline desktop | Fresh Linux x64 and Windows x64 unpacked builds launched both localized editions with only loopback networking. The Windows build ran under Wine 11.23 in a fresh prefix with the complete chooser visible before input. [Linux](../evidence/chooser/linux-offline.json), [Windows screenshots and report](../evidence/chooser/windows/). Native macOS was not exercised. |
+
+**Regressions and retests**
+
+- On the previous two-option grid, pressing up or down on the controller moved by two places and wrapped back to the same language. All four directions now advance once per deflection. Holding a direction stays on the newly focused kart, and A launches it.
+- During the redesign, Android Chrome with its address bar visible clipped the bottom of the controls at 915 × 308 and 640 × 256. Sizing against the visible viewport and placing the logo alongside the gantry in short landscape windows restored the entire hit area. Native and compact phone sizes were replayed through the localized menu and back.
+- On a slow connection, the Dutch button moved down by 55 CSS pixels in a 390 × 844 viewport when the cover title arrived. The title now reserves its printed aspect ratio. The delayed-image checks compare both buttons before and after the artwork decodes.
+
+The 65 shared unit tests passed. On the preceding local revision `b4e4c4b491bf`, the representative Dutch Adventure event failed qualification, retried and qualified using the race’s finish key after two driven laps, then reopened with the player, three records, unlocks and settings intact. The final change reserves space for the title image during loading. [Representative event result](../evidence/chooser/representative.json).
+
+**Source artwork.** The title comes from the Dutch KART front-cover scan. The karts are cut from `e00_a_hi.tga` and `e01_a_hi.tga` in the shared Dutch asset set, with the Brutus repair described above. The flags are the original menu sprites `mn_0905x` and `mn_0907x`. The start lights are the race’s `image_06.tga` and `image_07.tga`. All chooser images needed by the export are included in the repository. The optional [kart extraction](../tools/build-chooser-art.mjs) uses ImageMagick 7 and FFmpeg. The [cover extraction](../tools/prepare-chooser-title.sh) retains the title outline.
+
+Both backgrounds are stills from the original Nederland track geometry in the Classic viewer at revision `6dccf36f`. Open `?track=0`, suspend the viewer, render the canvas with 4× MSAA, set the camera and move the sky to the camera’s position with native Z inverted. These are Three.js world coordinates at route sector 121.
+
+| Frame | Camera | Look at | Vertical field of view |
+|---|---|---|---|
+| Desktop, 1632 × 960 | (−7158.902, 14, −5907.084) | (−6494.827, 154, −6654.750) | 66° |
+| Portrait, 640 × 1100 | (−7157.902, 18, −5907.084) | (−7286.501, −142, −6898.781) | 93° |
+
+Run `npm run package`, then `node tools/check-chooser.mjs --browser chromium`. Repeat with `firefox` and `webkit`. The test writes screenshots and a per-engine report under `evidence/chooser/`.
+
 ## 2.2.1 (2026-12-21)
 
 Fixes for the three defects the 2.2.0 release round found only in Playwright's Linux WebKit: W1, W2 and W5 in the

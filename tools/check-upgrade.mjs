@@ -9,7 +9,7 @@
 //                  Avontuur with a new player "Upgrade", its first event raced and finished by the race's own key
 //                  (placed last: not qualified, a highscore); a QuickRace in Nederland driven (part of the archives
 //                  cached); the browser closed
-//   --step tab     the old build, a QuickRace in Nederland, then left open (--wait-file: the switch happens meanwhile);
+//   --step tab     a saved old profile, with its QuickRace worker paused in settings (--wait-file: the switch happens meanwhile);
 //                  then without a reload: a QuickRace in Duitsland (its circuit's files not read before) from the old build's files
 //                  only; then a reload, which must bring the new build
 //   --step return  the same profile as "old" after the switch: the new build; the player, highscore and settings kept;
@@ -26,7 +26,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const { chromium } = await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE || join(ROOT, '..', 'RedCat Superkarts', 'node_modules', 'playwright', 'index.mjs')).href);
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
 const opt = (n, d) => { const k = process.argv.indexOf('--' + n); return k < 0 ? d : process.argv[k + 1]; };
 const step = opt('step'), profile = opt('profile'), out = opt('out', 'evidence/upgrade'), map = opt('map'), spki = opt('spki');
 const waitFile = opt('wait-file'), OLD = opt('old'), NEW = opt('new');
@@ -50,7 +50,7 @@ async function launch() {
     const s = await req.sizes().catch(() => null);
     const h = r ? await r.allHeaders().catch(() => ({})) : {};
     requests.push({ url: req.url().replace(base, ''), status: r ? r.status() : null, range: req.headers().range, ifRange: req.headers()['if-range'],
-      contentRange: h['content-range'], etag: h.etag, bytes: s ? s.responseBodySize : null, cached: r ? (r.fromServiceWorker() || s?.responseBodySize === 0 && r.status() === 200) : null });
+      contentRange: h['content-range'], etag: h.etag, lastModified: h['last-modified'], bytes: s ? s.responseBodySize : null, cached: r ? (r.fromServiceWorker() || s?.responseBodySize === 0 && r.status() === 200) : null });
   });
   ctx.on('requestfailed', (req) => { if (!/favicon/.test(req.url())) report.notes.push('requestfailed: ' + req.url().replace(base, '') + ' ' + req.failure()?.errorText); });
 }
@@ -83,8 +83,14 @@ async function through(stops) {
 async function toMain(lang) {
   await until(() => !document.getElementById('chooser').hidden || !document.getElementById('intro').hidden || !!document.querySelector('#screen:not([hidden]) [data-form=TFRMMAIN]'), null, 180000);
   if (!(await page.locator('#chooser').isHidden())) {
-    await page.locator(`#chooser-options input[value=${lang}]`).check();
-    await page.locator('#chooser-play').click();
+    const choice = page.locator(`#chooser-options button[data-edition=${lang}]`);
+    if (await choice.count()) {
+      await choice.click();
+    } else {
+      // The old release in an upgrade rehearsal has a radio group and a separate Play button.
+      await page.locator(`#chooser-options input[value=${lang}]`).check();
+      await page.locator('#chooser-play').click();
+    }
     await until(() => !document.getElementById('intro').hidden || !!document.querySelector('#screen:not([hidden]) [data-form=TFRMMAIN]'), null, 180000);
   }
   if (!(await page.locator('#intro').isHidden())) { await sleep(1500); await page.keyboard.press('Space'); }
@@ -92,7 +98,7 @@ async function toMain(lang) {
 }
 /** A race from the control settings' OK: racing, 3 s of the Up arrow, speed and sound; then finish (the race's key)
  *  or leave (Esc, J). */
-async function race(label, end) {
+async function race(label, end, duringRace) {
   const before = requests.length;
   const t0 = Date.now();
   await btn('btnOk').click();
@@ -103,6 +109,7 @@ async function race(label, end) {
   const kmh = await page.evaluate(() => window.__kmh);
   const sound = await page.evaluate(() => { const s = window.rcsk.runner.audioState?.(); return s ? { context: s.context, rms: +s.rms.toFixed(4), music: s.music?.name || null } : null; });
   await shot(label);
+  if (duringRace) await duringRace();
   if (end === 'finish') {
     await page.keyboard.down('Control'); await page.keyboard.down('KeyF'); await page.keyboard.down('KeyI');
     await sleep(150);
@@ -166,9 +173,29 @@ async function newAdventure(name) {
   await press('btnOk', 'TFRMADVENTBRIEF');
   await press('btnOk', 'TFRMCONTROLSETTINGS');
 }
+const upgradeRecords = (save) => save?.boards?.flat().filter(row => row?.name === 'Upgrade').length || 0;
 const raceOk = (r) => r.kmh > 10 && r.sound?.context === 'running' && r.sound.rms > 0.001 && !r.statuses['404'] && r.rangeWhole === 0;
 async function backToMain() {
   for (let i = 0; i < 6 && (await currentForm()) !== 'TFRMMAIN'; i++) { await btn('btnBack').click().catch(() => page.keyboard.press('Escape')); await sleep(1200); }
+}
+
+// Keep the race and its worker alive while uploads and checks finish. Opening the normal
+// settings pauses the race without ending it or allowing an unattended finish.
+async function waitForSwitchInRace() {
+  await page.locator('#race-settings').click();
+  await page.locator('.settings-form').waitFor();
+  await page.evaluate(() => { window.__upgradeRunner = window.rcsk.runner; });
+  const ticks = await page.evaluate(() => Atomics.load(window.rcsk.runner.ctrl, 3));
+  writeFileSync(join(out, 'tab-ready'), new Date().toISOString());
+  console.log('tab: old race paused in settings with its worker active; waiting for the switch');
+  while (!existsSync(waitFile)) await sleep(1000);
+  report.notes.push('switch seen at ' + new Date().toISOString());
+  await page.locator('.more-settings-accept').click();
+  await until(t => window.rcsk.runner === window.__upgradeRunner &&
+    window.rcsk.state.page === 'driving' && !window.rcsk.runner.menuHeld &&
+    Atomics.load(window.rcsk.runner.ctrl, 3) > t + 5, ticks, 30000);
+  check('open tab: same race worker resumed on the old build after the switch', await revision() === OLD,
+    { revision: await revision(), ticksBefore: ticks, ticksAfter: await page.evaluate(() => Atomics.load(window.rcsk.runner.ctrl, 3)) });
 }
 
 try {
@@ -178,42 +205,40 @@ try {
   if (step === 'old' || step === 'tab') {
     check(`runs the old build (${OLD})`, report.revision === OLD, report.revision);
     await toMain('nl');
-    if (step === 'old') {
-      await settingsThroughMenu();
-      report.settings = await settings();
-      check('old: MSAA 2x and the FPS counter set', report.settings?.msaaEnabled && report.settings.msaaSamples === 2 && report.settings.showFps, report.settings);
-      await newAdventure('Upgrade');
-      const a = await race('old-adventure', 'finish');
-      const s = await store('rcsk.race-save.v1');
-      report.save = s;
-      check('old: Adventure player "Upgrade", the event raced and finished (last), back at its briefing', raceOk(a) && s.profiles[s.selectedSlot]?.name === 'Upgrade' && a.forms.at(-1) === 'TFRMADVENTBRIEF', a);
-      await backToMain();
-    }
+    await settingsThroughMenu();
+    report.settings = await settings();
+    check(step + ': MSAA 2x and the FPS counter set', report.settings?.msaaEnabled && report.settings.msaaSamples === 2 && report.settings.showFps, report.settings);
+    await newAdventure('Upgrade');
+    const a = await race('old-adventure', 'finish');
+    const s = await store('rcsk.race-save.v1');
+    report.save = s;
+    check(step + ': Adventure player "Upgrade", the event raced and finished (last), back at its briefing', raceOk(a) && s.profiles[s.selectedSlot]?.name === 'Upgrade' && a.forms.at(-1) === 'TFRMADVENTBRIEF', a);
+    await backToMain();
     await quickRace(0);
-    const q = await race(step + '-nederland', 'leave');
+    const q = await race(step + '-nederland', 'leave', step === 'tab' ? waitForSwitchInRace : undefined);
     check(`${step}: QuickRace Nederland drives with sound`, raceOk(q), q);
     if (step === 'tab') {
-      writeFileSync(join(out, 'tab-ready'), new Date().toISOString());
-      console.log('tab: the old build is open; waiting for the switch');
-      while (!existsSync(waitFile)) await sleep(1000);
-      report.notes.push('switch seen at ' + new Date().toISOString());
-      await sleep(3000);
-      check('open tab: still the old build after the switch', (await revision()) === OLD, await revision());
       await quickRace(1);
       const d = await race('tab-duitsland', 'leave');
       check('open tab: QuickRace in Duitsland (its circuit\'s files not read before) from the old build\'s files only', raceOk(d) && d.revisions.every((x) => x === OLD), d);
       await page.reload();
       await until(() => [...document.scripts].some((s) => /app\/[0-9a-f]{12}\//.test(s.getAttribute('src') || '')), null, 60000);
       check('open tab: a reload brings the new build', (await revision()) === NEW, await revision());
+      await toMain('nl');
+      const restored = await store('rcsk.race-save.v1');
+      check('open tab: profile, highscore and settings reopened on the new build',
+        restored?.profiles?.[restored.selectedSlot]?.name === 'Upgrade' && upgradeRecords(restored) > 0 && (await settings())?.showFps,
+        { player: restored?.profiles?.[restored.selectedSlot]?.name, highscores: upgradeRecords(restored) });
     }
   } else if (step === 'return') {
     check(`runs the new build (${NEW})`, report.revision === NEW, report.revision);
-    const chosen = await page.evaluate(() => document.querySelector('#chooser-options input:checked')?.value || null);
+    await page.locator('#chooser').waitFor({ state: 'visible' });
+    const chosen = await page.evaluate(() => document.activeElement?.dataset.edition);
     await toMain('nl');
     const s = await store('rcsk.race-save.v1');
     const st = await settings();
     report.save = s; report.settings = st;
-    check('returning: Nederlands remembered, player "Upgrade", the highscore and the settings kept', chosen === 'nl' && s?.profiles?.[s.selectedSlot]?.name === 'Upgrade' && st?.msaaSamples === 2 && st.showFps, { chosen, player: s?.profiles?.[s.selectedSlot]?.name, settings: { msaa: st?.msaaSamples, fps: st?.showFps }, highscores: Object.keys(s?.highscores || s?.highScores || {}).length });
+    check('returning: Nederlands remembered, player "Upgrade", the highscore and the settings kept', chosen === 'nl' && upgradeRecords(s) > 0 && s?.profiles?.[s.selectedSlot]?.name === 'Upgrade' && st?.msaaSamples === 2 && st.showFps, { chosen, player: s?.profiles?.[s.selectedSlot]?.name, settings: { msaa: st?.msaaSamples, fps: st?.showFps }, highscores: upgradeRecords(s) });
     await quickRace(1);
     const d = await race('return-duitsland', 'leave');
     check('returning: QuickRace in Duitsland (not driven before) drives with sound, new build only', raceOk(d) && d.revisions.every((x) => x === NEW), d);

@@ -199,10 +199,11 @@ browser's `localStorage` of its own origin).
 | Byte ranges (`Range: bytes=a-b` answered `206` with `Content-Range`, `416` past the end) for `data/` and `data-de/` | The race reads `rcs.img`, `rc.img` and the German deltas by ranges. A server that answers `200` with the whole file still works, but sends 180 MB |
 | No compression of `data/*.img`, `data-de/*.delta`, `.wav` and `.mp4` | Read by ranges: compressed answers to a range are refused by the game |
 | `Cache-Control`: `app/`, `data/`, `data-de/` a year, `immutable`; `assets/`, `assets-de/` a day; the rest (`index.html` first) `no-cache` | Every release has a new `app/<revision>/`, and the game files never change under their names. Keep validators (`ETag`, `Last-Modified`) only for identical bytes |
+| Missing files and out-of-bounds ranges | Return 404 or 416 with one `Cache-Control: no-store` and no `Expires`. A 416 includes the representation length in `Content-Range`. |
 | Optional: the `.gz` copies next to the files to a browser that takes gzip (nginx `gzip_static`) | The module goes from 3.8 to 0.6 MB |
 
 `docs/nginx-selfhost.conf` (also in `dist/` after packaging) is a complete nginx server block for a path such as
-`/superkarts/`: replace the folder, the path and the host name. `tools/check-selfhost.mjs` serves a copy of
+`/superkarts/`: replace the folder, the path and the host name. This example uses the public Nginx headers-more module (on Debian, `libnginx-mod-http-headers-more-filter`) to replace the cache and encoding headers on errors. Range requests use the uncompressed representation, including for files with a precompressed copy. Other web servers can implement the response table directly. `tools/check-selfhost.mjs` serves a copy of
 `dist/site/` alone, from a temporary folder outside the project, with that file through the nginx installed here, and
 plays it in a fresh browser profile (see "Checked"). Another server works when it sends the table above; for Apache,
 `mod_headers` for the two isolation headers, `AddType application/wasm .wasm`, and no `mod_deflate` for the archives.

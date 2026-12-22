@@ -1,6 +1,6 @@
 # Working on RedCat SuperKarts Recomp
 
-This is the 2.x browser and Electron port. It recompiles the original `rcskspel.dat` from x86 to WebAssembly at build time. That module runs the race. The menu, save system and settings descend from the 1.x JavaScript reconstruction in the sibling `RedCat Superkarts` project. A chooser selects Dutch or German. Both discs have the same race executable, while menu resources, speech, HUD data and Adventure progression differ. Keep the edition-specific saves and shared settings compatible with existing players.
+This is the 2.x browser and Electron port. It recompiles the original `rcskspel.dat` from x86 to WebAssembly at build time. That module runs the race. The menu, save system and settings descend from the 1.x JavaScript reconstruction in the sibling `RedCat Superkarts` project. The starting grid launches either the Dutch or the German edition. Both discs have the same race executable, while menu resources, speech, HUD data and Adventure progression differ. Keep the edition-specific saves and shared settings compatible with existing players.
 
 ## Public source builds and independent hosting
 
@@ -23,6 +23,10 @@ Follow [the shared testing rule](/home/rick/Documents/Work/Ports/preferences/fun
 - Smoke: each of the six circuits started in QuickRace; the German edition from the chooser into one race with German HUD and voices.
 - Configurations: Playwright Chromium, Firefox and WebKit; Android Chrome (touch targets, both orientations, resize during play, input alignment); the Electron packages launching to a visible first screen (Windows in a fresh Wine prefix, see `wine-startup.md` next to the shared rule); fullscreen and resize; the cogwheel at representative scale stops and each MSAA level.
 - Website releases: the upgrade and request-limit checks below. Heap headroom at the heaviest transition and the slow Android CPU check on a representative race (`tools/check-session-memory.mjs`).
+
+### Language chooser
+
+Use the original SuperKarts artwork for the starting grid on the web and in the desktop app. Keep **Nederlands** and **Deutsch** directly playable with one click, tap or activation. Give both choices clear focus and pressed states. Focus the last edition played or, on a first visit, the browser's preferred supported language. Check keyboard, touch and controller selection, the return button in the menus, and the layout on desktop and on phones in both orientations. [Shared chooser guidance](/home/rick/Documents/Work/Ports/preferences/game-languages.md#make-the-language-chooser-part-of-the-game)
 
 ### In-game settings for 3D play
 
@@ -59,6 +63,8 @@ Use versioned URLs or equivalent and retain assets needed by old tabs. Preserve 
 Use Node.js 24 and `npm ci`, which restores the race's original files from [game-data/](game-data/) (64 MiB parts and the German deltas, checked by SHA-256; [tools/game-data-store.mjs](tools/game-data-store.mjs)). The tools read them from there unless `SUPERKARTS_DATA` or `SUPERKARTS_DISC` points at an installation or CD copy; regenerate the store with `npm run share` and `npm run game-data split` only from the CD copies. The recompiler takes the local `original-source/` export when available, with `SUPERKARTS_ORIGINAL_SOURCE` as an override. The development server also needs the original installed race data. [The README](README.md#run-it) describes the sibling checkout defaults and `SUPERKARTS_DATA`. [tools/editions.mjs](tools/editions.mjs) maps disc data for each edition.
 
 Run `npm run recompile` to regenerate the race module after translator changes. Set `RCSK_PYTHON` to an interpreter with Capstone installed. Start the development server with `node tools/serve.mjs` and open it on port 4190. It supplies the cross-origin isolation headers needed by the workers. Open `/dev/race.html` on that server for an isolated race. For a distribution, `npm run package` assembles `dist/site/` from the generated game files and both editions' assets. [Hosting](docs/hosting.md) lists which manifests, preload lists and asset packages to regenerate after their inputs change.
+
+For chooser changes, build the site and run `node tools/check-chooser.mjs --browser chromium` on each supported engine (replace `chromium` with `firefox` or `webkit`). It exercises both editions and writes its reports and screenshots in `evidence/chooser/`. [Artwork sources and mobile checks](docs/functional-parity.md#starting-grid-language-chooser-local-build-2026-12-22).
 
 For the in-race cogwheel run `node tools/check-gear.mjs`; for downloads on a limiting host `node tools/check-rate-limit.mjs` (local servers only: `--limit`, `--status 503`, `--retry-after`, `--blackout`, `--lang de`, `--site dist/site`). For a change to the race itself, `node tools/run-headless.mjs --ticks 400 --gas --pos-every 40` exercises the translated code without a renderer. For menu handoff, input, rendering or memory changes, select a relevant check with `node tools/run-checks.mjs --list` and `--only`. [tools/check-session-memory.mjs](tools/check-session-memory.mjs) measures repeated races.
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Drives the Windows desktop app under Wine over CDP (started with --remote-debugging-port) for tools/wine/check-wine.sh,
 // only after the hands-off screenshots of the first screen.
-//   play:   the chooser (Nederlands, Spelen) -> the intro skipped with a key -> QuickRace, character, country, controls ->
+//   play:   the chooser (Nederlands) -> the intro skipped with a key -> QuickRace, character, country, controls ->
 //           3 s of the real Up arrow (speed must rise, sound must play) -> Esc, J -> the main menu; the window closed
 //   verify: started again: the chooser comes with Nederlands chosen, the main menu, and the last race is in the save
 //   node tools/wine/check-wine-play.mjs PORT play|verify OUT_PNG
@@ -9,7 +9,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
-const { chromium } = await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE || join(ROOT, '..', 'RedCat Superkarts', 'node_modules', 'playwright', 'index.mjs')).href);
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
 const [port, mode, png] = process.argv.slice(2);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let browser;
@@ -36,9 +36,9 @@ const press = async (name, next) => { for (let i = 0; i < 6; i++) { await btn(na
 const out = { mode };
 try {
   await page.waitForFunction(() => !document.getElementById('chooser').hidden, null, { timeout: 120000 });
-  out.chosen = await page.evaluate(() => document.querySelector('#chooser-options input:checked')?.value || null);
-  if (mode === 'play') await page.locator('#chooser-options input[value=nl]').check();
-  await page.locator('#chooser-play').click();
+  out.chosen = await page.evaluate(() => document.activeElement?.dataset.edition);
+  if (mode === 'play') await page.locator('#chooser-options button[data-edition=nl]').click();
+  else await page.keyboard.press('Enter');
   await page.waitForFunction(() => !document.getElementById('intro').hidden || !!document.querySelector('#screen:not([hidden]) [data-form=TFRMMAIN]'), null, { timeout: 120000 });
   if (!(await page.locator('#intro').isHidden())) { await sleep(1500); await page.keyboard.press('Space'); }
   await form('TFRMMAIN');

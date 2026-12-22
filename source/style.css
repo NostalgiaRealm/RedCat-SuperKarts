@@ -166,29 +166,277 @@ h1{font-size:clamp(22px,4vw,32px);text-align:center;margin:18px 0;color:#d6f547;
  .touch-actions{gap:12px}
 }
 
-/* recomp: the language chooser (source/chooser.js), Alex Builds His Farm's (its source/web/game.css #chooser rules), with
-   the game's picture and logo; scoped so the menu's art buttons and colours do not reach it */
-#chooser{--chooser-padding:clamp(16px,5vw,70px);position:fixed;inset:0;overflow:auto;z-index:50;min-height:100svh;display:grid;place-items:center;
-  padding:max(var(--chooser-padding),env(safe-area-inset-top)) max(var(--chooser-padding),env(safe-area-inset-right)) max(var(--chooser-padding),env(safe-area-inset-bottom)) max(var(--chooser-padding),env(safe-area-inset-left));
-  background:#f5f2e7;color:#203e34;font-family:"Atkinson Hyperlegible Next","DejaVu Sans",sans-serif;font-size:16px;color-scheme:light}
-#chooser *{box-sizing:border-box}
-#chooser .card{width:min(1110px,100%);display:grid;grid-template-columns:1.04fr 1fr;overflow:hidden;border:1px solid #c9c4ac;border-radius:20px;background:#fffdf4;box-shadow:0 12px 40px #36312712}
-#chooser .art{background:#1d3b8a;position:relative;min-height:460px;overflow:hidden}
-#chooser .art img:first-child{position:absolute;width:100%;height:100%;object-fit:cover;object-position:100% 50%;transform:scale(1.3);transform-origin:100% 28%}
-#chooser .brand{position:absolute;bottom:18px;left:20px;width:min(46%,230px);height:auto;filter:drop-shadow(0 2px 4px #0006)}
-#chooser .languages{padding:clamp(24px,4.7vw,72px);align-self:center}
-#chooser .languages h1{font-family:"Bricolage Grotesque","DejaVu Sans",sans-serif;font-size:clamp(2.2rem,4.7vw,4.2rem);line-height:1;letter-spacing:-.065em;margin:0 0 32px;color:#203e34;text-shadow:none}
-#chooser fieldset{margin:0;padding:0;border:0}#chooser legend{font-weight:650;font-size:1.04rem;margin-bottom:12px;padding:0}
-#chooser-options{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-#chooser .language{display:block;position:relative}#chooser .language input{position:absolute;opacity:0;width:1px;height:1px}
-#chooser .language span{display:flex;align-items:center;min-height:45px;padding:9px 11px;border:1px solid #d5d6c6;background:#fffef9;border-radius:7px;cursor:pointer;font-size:clamp(.84rem,1.3vw,1.04rem)}
-#chooser .language input:checked+span{background:#e5efdc;border:2px solid #477044;padding:8px 10px;color:#19452a}
-#chooser .language input:focus-visible+span{outline:3px solid #1291be;outline-offset:3px}
-#chooser button.primary{background:#235638;color:white;border:1px solid #235638;border-radius:8px;font-weight:bold;font-family:inherit;box-shadow:none;width:100%;height:auto;min-height:0;margin-top:22px;display:flex;align-items:center;justify-content:space-between;padding:13px 18px;font-size:1.05rem;cursor:pointer}
-#chooser button.primary:hover{background:#16492b}#chooser button.primary:focus-visible{outline:3px solid #1291be;outline-offset:3px}
-@media(max-width:680px) and (orientation:portrait){#chooser{--chooser-padding:14px}#chooser .card{grid-template-columns:1fr;width:min(460px,100%)}#chooser .art{min-height:0;height:clamp(145px,26svh,240px)}#chooser .art img:first-child{object-position:85% 45%;transform:scale(1.15);transform-origin:90% 40%}#chooser .brand{width:min(40%,150px);bottom:10px;left:15px}#chooser .languages{padding:20px}#chooser .languages h1{font-size:2.4rem;margin-bottom:18px}}
-@media(max-height:500px) and (orientation:landscape){#chooser{--chooser-padding:9px}#chooser .art{min-height:285px}#chooser .languages{padding:15px 20px}#chooser .languages h1{font-size:2.2rem;margin-bottom:10px}#chooser button.primary{margin-top:10px;padding:8px 12px}#chooser .language span{min-height:35px;padding:6px 9px}#chooser .language input:checked+span{padding:5px 8px}}
-@media(pointer:coarse){#chooser button.primary,#chooser .language span{min-height:44px}}
+/* The edition chooser is a starting grid. Only its visible scenery and controls load before play. */
+#chooser {
+  --gold: #ffc638;
+  --ink: #141931;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  isolation: isolate;
+  overflow: auto;
+  color: #fff;
+  --circuit: url('./chooser-art/circuit.webp');
+  background: #3472b7;
+}
+#chooser::before {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background:
+    linear-gradient(180deg, #15397944, transparent 46%, #11152922 72%, #0e1628c4),
+    var(--circuit) center 53% / cover no-repeat,
+    #3676bf;
+}
+.starting-grid {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right))
+    max(30px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left));
+}
+.start-arch {
+  width: 100%;
+  position: relative;
+  display: grid;
+  justify-items: center;
+  isolation: isolate;
+}
+.start-arch::before {
+  /* Open steel truss carrying the lamps, with the circuit visible through it. */
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  bottom: calc(clamp(20px, 4.5dvh, 44px) + 0.4em);
+  width: 100vw;
+  height: clamp(14px, 2.8dvh, 29px);
+  transform: translateX(-50%);
+  border-block: 4px ridge #86a1b3;
+  background:
+    repeating-linear-gradient(45deg, transparent 0 15px, #35455c 16px 19px, #91a2ae 20px 21px, transparent 22px 35px),
+    repeating-linear-gradient(-45deg, transparent 0 15px, #53677d 16px 19px, transparent 20px 35px);
+  box-shadow: 0 3px 1px #0f172744;
+}
+.start-arch h1 {
+  margin: 0;
+  line-height: 0;
+  text-shadow: none;
+}
+.grid-title {
+  display: block;
+  width: min(57vw, 61dvh, 650px);
+  height: auto;
+  filter: drop-shadow(0 3px 0 #17172a) drop-shadow(0 5px 9px #0a183a5c);
+}
+.starting-signal {
+  width: clamp(100px, 18dvh, 178px);
+  aspect-ratio: 250 / 63;
+  margin-top: -1px;
+  background: url('../assets/textures/image_06.tga.png') center / contain no-repeat;
+  filter: drop-shadow(0 3px 3px #0a132a99);
+}
+#chooser[data-launching] .starting-signal { background-image: url('../assets/textures/image_07.tga.png'); }
+.grid-lanes {
+  width: min(100%, 1170px, 137dvh);
+  display: grid;
+  justify-items: center;
+  margin-top: clamp(10px, 3.2dvh, 42px);
+}
+#chooser-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .65em;
+  margin: 0;
+  padding: .25em 1.3em .35em;
+  border: 2px solid #293247;
+  border-radius: 5px;
+  background:
+    radial-gradient(circle at 8px 50%, #b4bec6 1.3px, #0d1426 2px, transparent 3px),
+    radial-gradient(circle at calc(100% - 8px) 50%, #b4bec6 1.3px, #0d1426 2px, transparent 3px),
+    linear-gradient(#324666, #15223a);
+  box-shadow: inset 0 1px #fff7, inset 0 -1px #8195a8, 0 2px 3px #10152399;
+  color: #fff8d9;
+  font: bold clamp(16px, 2.45dvh, 25px)/1.2 'Original Comic Sans', sans-serif;
+  text-align: center;
+}
+#chooser-prompt i {
+  width: .42em;
+  height: .42em;
+  background: var(--gold);
+  transform: skewX(-17deg);
+}
+#chooser-options {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(12px, 3.8vw, 76px);
+}
+#chooser .grid-kart {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  justify-items: center;
+  align-content: end;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0 3% 12px;
+  background: none;
+  border: 0;
+  outline: 0;
+  color: var(--ink);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+}
+.grid-kart::before {
+  /* Painted grid box underneath the kart. It remains visible with either input method. */
+  content: "";
+  position: absolute;
+  z-index: -1;
+  bottom: 0;
+  width: 88%;
+  height: 45%;
+  border: solid #fff9;
+  border-width: 0 5px 6px;
+  transform: perspective(350px) rotateX(56deg);
+  transform-origin: center bottom;
+}
+.grid-kart::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  bottom: 20%;
+  left: 18%;
+  width: 64%;
+  height: 13%;
+  border-radius: 50%;
+  background: #14162270;
+  filter: blur(7px);
+}
+.kart-image {
+  display: block;
+  width: 100%;
+  height: clamp(95px, 35dvh, 400px);
+  background-repeat: no-repeat;
+  background-size: contain;
+  background-position: center bottom;
+  filter: drop-shadow(0 5px 2px #11152688);
+  transition: transform 160ms ease-out;
+}
+[data-edition="nl"] .kart-image { background-image: url('./chooser-art/redcat.webp'); }
+[data-edition="de"] .kart-image { background-image: url('./chooser-art/brutus.webp'); }
+.kart-plate {
+  --plate-edge: #ee8b11;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .52em;
+  width: min(92%, 345px);
+  min-height: 48px;
+  margin-top: clamp(3px, 1.2dvh, 12px);
+  padding: .15em .68em .22em;
+  border: 3px solid #25283a;
+  border-radius: 12px 5px;
+  transform: skewX(-8deg);
+  background: linear-gradient(176deg, #ffe9a1, #ffc642 42%, #f8ab23 76%, #ed9618);
+  box-shadow: inset 0 2px #fff7ca, inset 0 -3px var(--plate-edge), 0 4px 0 #13192b, 0 6px 6px #10172a70;
+  font: bold clamp(22px, 4dvh, 42px)/1.35 'Original Comic Sans', sans-serif;
+  text-shadow: 0 1px #fff6;
+}
+.kart-plate span { transform: skewX(8deg); }
+.kart-plate::before {
+  content: "";
+  width: 1.28em;
+  height: 1.05em;
+  background: var(--flag) center / contain no-repeat;
+  transform: skewX(8deg);
+}
+[data-edition="nl"] { --flag: url('../assets/menu/mn_0905x.png'); }
+[data-edition="de"] { --flag: url('../assets/menu/mn_0907x.png'); }
+.kart-plate::after {
+  content: "";
+  width: .35em;
+  height: .35em;
+  margin-left: .1em;
+  border: solid currentColor;
+  border-width: .12em .12em 0 0;
+  transform: rotate(45deg);
+}
+.grid-kart:focus .kart-plate, .grid-kart:active .kart-plate {
+  background: linear-gradient(#fffad8, #ffdb51 52%, #ffbe27);
+  outline: 3px solid white;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 8px #18325b, 0 9px 5px #0c193e80;
+}
+@media (hover: hover) {
+  .grid-kart:hover .kart-image { transform: translateY(-5px) rotate(-1deg); }
+  .grid-kart[data-edition="de"]:hover .kart-image { transform: translateY(-5px) rotate(1deg); }
+  .grid-kart:hover .kart-plate { background: linear-gradient(#fffbd2, #ffdc5d 50%, #ffb82c); }
+}
+#chooser[data-launching="nl"] [data-edition="nl"] .kart-image,
+#chooser[data-launching="de"] [data-edition="de"] .kart-image {
+  transform: translateY(-4px) scale(1.035);
+}
+.grid-kart:active .kart-plate { transform: translateY(3px) skewX(-8deg); }
+@media (max-aspect-ratio: 4/5) {
+  #chooser { --circuit: url('./chooser-art/circuit-portrait.webp'); }
+  .starting-grid { justify-content: space-evenly; padding-bottom: max(14px, env(safe-area-inset-bottom)); }
+  #chooser-prompt { font-size: clamp(15px, 4.35vw, 22px); }
+  .grid-title { width: min(90vw, 48dvh, 530px); }
+  .grid-lanes { width: min(100%, 530px); margin: 0; gap: clamp(15px, 2.8dvh, 30px); }
+  #chooser-options { grid-template-columns: 1fr; gap: clamp(14px, 3.5dvh, 40px); }
+  #chooser .grid-kart { width: 90%; padding-bottom: 6px; }
+  .grid-kart[data-edition="de"] { justify-self: end; }
+  .kart-image { height: clamp(95px, 19.5dvh, 237px); }
+  .kart-plate { width: min(90%, 310px); min-height: 44px; margin-top: 2px; font-size: clamp(21px, 3dvh, 30px); }
+  .grid-kart::before { width: 73%; }
+}
+@media (max-aspect-ratio: 4/5) and (max-height: 620px) {
+  .starting-grid { padding-block: max(6px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-bottom)); }
+  .grid-title { width: min(81vw, 41dvh); }
+  .starting-signal { width: 84px; }
+  #chooser-options { gap: 8px; }
+  .kart-image { height: 18dvh; }
+}
+@media (max-height: 480px) and (orientation: landscape) {
+  /* Share the gantry horizontally when browser chrome leaves little room for the grid. */
+  .starting-grid {
+    padding-top: max(4px, env(safe-area-inset-top));
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  .start-arch {
+    width: min(94%, 640px);
+    grid-template-columns: auto auto;
+    grid-template-rows: 1fr auto;
+    justify-content: center;
+    align-items: end;
+    gap: 0 clamp(10px, 3vw, 36px);
+  }
+  .start-arch::before { bottom: 25%; height: 13px; }
+  .start-arch h1 { grid-row: 1 / 3; align-self: center; }
+  .grid-title { width: min(29vw, 56dvh, 214px); }
+  #chooser-prompt { font-size: clamp(14px, 2.5vw, 18px); white-space: nowrap; }
+  .starting-signal { width: 75px; margin-bottom: 2px; }
+  .grid-lanes { width: min(100%, 195dvh, 820px); margin-top: 5px; }
+  .kart-image { height: min(39dvh, 185px); }
+  .kart-plate { width: min(96%, 245px); margin-top: 2px; min-height: 44px; font-size: 19px; }
+  #chooser .grid-kart { padding-bottom: 3px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #chooser .grid-kart .kart-image { transition: none; transform: none !important; }
+}
+@media (forced-colors: active) {
+  .kart-plate { background: ButtonFace; border-color: ButtonText; color: ButtonText; }
+  .grid-kart:focus .kart-plate { outline-color: Highlight; }
+}
 /* the 文 / A button in the menus (Alex's #switch in its toolbar) */
 #language-switch{position:fixed;z-index:40;left:50%;transform:translateX(-50%);top:max(6px,env(safe-area-inset-top));width:auto;min-width:44px;height:34px;min-height:34px;padding:0 10px;background:#20352cce;color:#fff;border:1px solid #fff8;border-radius:9px;font:bold 15px "DejaVu Sans",sans-serif;box-shadow:none}
 #language-switch:hover,#language-switch:focus-visible{background:#16492b;background-image:none}

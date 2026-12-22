@@ -12,7 +12,7 @@
 //      requests per 5 s
 //   3. nginx's access log: the game files came from this copy, as 206 ranges
 //   node tools/check-selfhost.mjs [--site dist/site] [--port 8196] [--skip-browser] [--out evidence/selfhost]
-// Needs nginx (any 1.2x) on the PATH or NGINX; runs it as this user, in a temporary folder, on 127.0.0.1 only.
+// Needs nginx with headers-more (NGINX_HEADERS_MORE can name its .so) on the PATH or NGINX; runs it as this user, in a temporary folder, on 127.0.0.1 only.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -44,7 +44,11 @@ let conf = fs.readFileSync(path.join(ROOT, 'docs', 'nginx-selfhost.conf'), 'utf8
   .replaceAll('/srv/superkarts/', www + '/');
 fs.writeFileSync(path.join(work, 'superkarts.conf'), conf);
 for (const d of ['client_body', 'proxy', 'fastcgi', 'uwsgi', 'scgi']) fs.mkdirSync(path.join(work, 'tmp', d), { recursive: true });
-fs.writeFileSync(path.join(work, 'nginx.conf'), `daemon off;
+const moduleConfig = process.env.NGINX_HEADERS_MORE
+  ? `load_module "${path.resolve(process.env.NGINX_HEADERS_MORE)}";`
+  : 'include /etc/nginx/modules-enabled/*.conf;';
+fs.writeFileSync(path.join(work, 'nginx.conf'), `${moduleConfig}
+daemon off;
 worker_processes 1;
 pid ${work}/nginx.pid;
 error_log ${work}/error.log warn;
@@ -99,8 +103,34 @@ try {
     const want = Buffer.alloc(b - a + 1); const fd = fs.openSync(path.join(www, rel), 'r'); fs.readSync(fd, want, 0, want.length, a); fs.closeSync(fd);
     check(`${rel} by a byte range: 206, exact bytes, not packed, kept for good`, r.status === 206 && h(r, 'content-range') === `bytes ${a}-${b}/${fs.statSync(path.join(www, rel)).size}` && !h(r, 'content-encoding') && sha(body) === sha(want) && /immutable/.test(h(r, 'cache-control')), `${r.status} ${h(r, 'content-range')} ${h(r, 'content-encoding') || 'identity'} ${body.length} bytes`);
   }
-  { const size = fs.statSync(path.join(www, 'data/rcs.img')).size; const r = await get('data/rcs.img', { Range: `bytes=${size + 10}-${size + 20}` }); await r.arrayBuffer(); check('a range past the end: 416', r.status === 416, r.status); }
-  { const r = await get('.hidden'); await r.arrayBuffer(); const m = await get('app/nothing.js'); await m.arrayBuffer(); check('a dotfile and a missing file: 404', r.status === 404 && m.status === 404, `${r.status} ${m.status}`); }
+  // Check each cache policy, including a file with a precompressed copy. Fetch decodes gzip,
+  // so reading the error body also catches plain HTML incorrectly labelled as gzip.
+  const rangeCases = [`app/${app}/source/main.js`, 'assets/manifest.json', 'data/rcs.img',
+    'assets-de/media/intro.mp4', 'data-de/rcs.img.delta', 'build.json'];
+  for (const rel of rangeCases) {
+    const file = path.join(www, rel);
+    const size = fs.statSync(file).size;
+    const slice = Buffer.alloc(8);
+    const fd = fs.openSync(file, 'r');
+    try { fs.readSync(fd, slice, 0, slice.length, 3); } finally { fs.closeSync(fd); }
+    for (const encoding of ['identity', 'gzip']) {
+      const headers = { 'Accept-Encoding': encoding };
+      const range = await get(rel, { ...headers, Range: 'bytes=3-10' });
+      const valid = Buffer.from(await range.arrayBuffer());
+      check(`${rel} (${encoding}): exact nonzero range`, range.status === 206
+        && h(range, 'content-range') === `bytes 3-10/${size}` && !h(range, 'content-encoding') && valid.equals(slice));
+      const bad = await get(rel, { ...headers, Range: `bytes=${size}-` });
+      const missing = await get(rel.replace(/([^/]+)$/, 'missing-$1'), headers);
+      for (const [response, code] of [[bad, 416], [missing, 404]]) {
+        const body = await response.text();
+        check(`${rel} (${encoding}): ${code} cache and body`, response.status === code
+          && h(response, 'cache-control') === 'no-store' && !h(response, 'expires')
+          && !h(response, 'content-encoding') && body.includes(String(code))
+          && (code !== 416 || h(response, 'content-range') === `bytes */${size}`));
+      }
+    }
+  }
+  { const r = await get('.hidden'); await r.arrayBuffer(); check('a dotfile: 404', r.status === 404, r.status); }
 
   if (!process.argv.includes('--skip-browser')) {
     fs.mkdirSync(OUT, { recursive: true });

@@ -21,7 +21,7 @@ const ENGINE = opt('browser', 'chromium');
 const COUNTRIES = opt('countries', '0,1,2,3,4,5').split(',').map(Number);
 const OUT = resolve(opt('out', join(ROOT, 'evidence', 'smoke', ENGINE + (process.argv.includes('--page-drawing') ? '-page-drawing' : ''))));
 fs.mkdirSync(OUT, { recursive: true });
-const pw = await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE || join(ROOT, '..', 'RedCat Superkarts', 'node_modules', 'playwright', 'index.mjs')).href);
+const pw = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
 let server = null, BASE = opt('url', '');
 if (!BASE) {
   const { serveSite } = await import('./serve-site.mjs');
@@ -148,10 +148,11 @@ try {
   await check('German: the chooser, Deutsch, one race with German files (data-de/), HUD and voices', async () => {
     await page.goto(BASE);
     await until(() => !document.getElementById('chooser').hidden, null, 60000);
-    await page.locator('#chooser-options input[value=de]').check();
+    const deutsch = page.locator('#chooser-options button[data-edition=de]');
+    await deutsch.focus();
     await shot('de-chooser');
     const before = dataDe;
-    await page.locator('#chooser-play').click();
+    await deutsch.click();
     await until(() => !document.getElementById('intro').hidden || !!document.querySelector('#screen:not([hidden]) [data-form=TFRMMAIN]'), null, 120000);
     if (!(await page.locator('#intro').isHidden())) { await page.waitForTimeout(1000); await page.keyboard.press('Space'); }
     await page.waitForSelector('#screen:not([hidden]) [data-form=TFRMMAIN]', { timeout: 120000 });

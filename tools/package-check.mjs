@@ -18,7 +18,7 @@
 //   5. --firefox: Playwright's Firefox on the package: isolated? the menu? does a race run? (reported, not a failure)
 // What it does not check: nginx with those files, a real network, a real GPU, a whole race (tools/checks/loading-full-race.mjs).
 //   node tools/package-check.mjs [--site dist/site] [--latency 25] [--no-browser] [--firefox] [--out evidence/package]
-// Playwright: PLAYWRIGHT_MODULE (default the JS reconstruction's node_modules); CHROME_PATH for Chromium.
+// Playwright: the project's locked dependency, or PLAYWRIGHT_MODULE; CHROME_PATH for Chromium.
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
@@ -116,11 +116,18 @@ const reached = new Set();
 }
 
 { // asset paths written out in the scripts and the page; what the menu names through manifest.json
-  const texts = [html, ...[...reached].map((f) => fs.readFileSync(path.join(SITE, f), 'utf8'))].join('\n');
-  const literal = [...new Set([...texts.matchAll(/assets(?:-de)?\/[A-Za-z0-9_.\/-]+\.(?:png|wav|json|svg|ico|mp4|ttf)/g)].map((m) => m[0]))];
-  const missing = literal.filter((p) => !exists(p));
-  // (most paths are built through source/edition.js asset() now, per edition; the ones still written out must exist)
-  check(literal.length >= 5 && missing.length === 0, `scripts and page: the ${literal.length} asset paths written out in them are in the folder`, missing.slice(0, 5).join(' '));
+  const literal = new Set();
+  for (const file of ['index.html', ...reached]) {
+    const text = fs.readFileSync(path.join(SITE, file), 'utf8');
+    for (const [asset] of text.matchAll(/assets(?:-de)?\/[A-Za-z0-9_.\/-]+\.(?:png|webp|wav|json|svg|ico|mp4|ttf)/g)) literal.add(asset);
+    // Shared chooser art is relative to the versioned module in both the web and desktop exports.
+    for (const [, ref] of text.matchAll(/new URL\(\s*['"](\.[^'"]+\.(?:png|webp|svg))['"]\s*,\s*import\.meta\.url\s*\)/g)) {
+      literal.add(posix.join(posix.dirname(file), ref));
+    }
+  }
+  const missing = [...literal].filter((p) => !exists(p));
+  check(literal.has('assets/ui/original.ico') && literal.has(APP + 'source/chooser-art/title.webp') && !missing.length,
+    `scripts and page: the ${literal.size} asset paths written out in them are in the folder`, missing.slice(0, 5).join(' '));
   const manifest = JSON.parse(fs.readFileSync(path.join(SITE, 'assets/manifest.json'), 'utf8'));
   const config = JSON.parse(fs.readFileSync(path.join(SITE, 'assets/config.json'), 'utf8'));
   const named = [];
@@ -250,7 +257,7 @@ const isolated = (r) => r.headers['cross-origin-opener-policy'] === 'same-origin
 // ================================================================================================================
 if (has('no-browser')) { console.log(failed ? `\n${failed} check(s) FAILED` : '\nall checks passed (browser part skipped)'); process.exit(failed ? 1 : 0); }
 console.log(`\nheadless Chromium, ${LATENCY} ms before every answer`);
-const pw = await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE || path.join(ROOT, '..', 'RedCat Superkarts', 'node_modules', 'playwright', 'index.mjs')).href);
+const pw = await import(process.env.PLAYWRIGHT_MODULE ? pathToFileURL(process.env.PLAYWRIGHT_MODULE).href : 'playwright');
 const LAUNCH = { executablePath: process.env.CHROME_PATH || undefined, headless: true, args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required', '--ignore-gpu-blocklist', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] };
 const profiles = [];
 const newProfile = () => { const dir = fs.mkdtempSync(path.join(OUT, 'profile-')); profiles.push(dir); return dir; };
