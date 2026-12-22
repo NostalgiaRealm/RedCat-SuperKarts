@@ -293,7 +293,12 @@ try{
     return {loadMs,before,after,colours:distinct,selection:(await page.evaluate(()=>window.rcsk.state)).selection};
   });
   await check('Esc and J leave the race for the menu',async()=>{
-    await page.keyboard.press('Escape');await page.waitForTimeout(800);await shot('race-requester');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(()=>{
+      const {waiting,pauseKind}=window.rcsk.runner.gameState();
+      return waiting&&pauseKind===2; // The race is accepting input in its quit requester.
+    },null,{timeout:20000,polling:50});
+    await shot('race-requester');
     await page.keyboard.press('KeyJ');
     await page.waitForFunction(()=>window.rcsk.state.page!=='driving'&&!window.rcsk.state.racing,null,{timeout:60000});
     for(let i=0;i<10&&!(await page.locator('[data-form=TFRMMAIN]').count());i++){await page.keyboard.press('Enter');await page.waitForTimeout(800);}

@@ -1,0 +1,82 @@
+{
+  "version": "2.2.3",
+  "siteRevision": "889f9853be39",
+  "platform": "Linux x64 AppImage, extracted from the release download",
+  "archiveSha256": "8fb85f43fc1cad46a98cec111ee0969a87d556d7f0cebb4646bad49c1e132ef3",
+  "environment": "Xvfb, software rendering, taskset -c 4,5, isolated loopback network, disposable profile imported from 1.0.3",
+  "previousCheck": {
+    "name": "Esc and J leave the race for the menu",
+    "ok": false,
+    "error": "page.waitForFunction: Timeout 60000ms exceeded."
+  },
+  "waitFor": "window.rcsk.runner.gameState() reports waiting and pauseKind === 2 before J (20 s timeout)",
+  "screenshot": "race-quit-requester.webp",
+  "result": "passed",
+  "checks": [
+    {
+      "name": "the 1.0.x app starts on the scratch profile with the shared identity",
+      "ok": true
+    },
+    {
+      "name": "the packaged app runs as RedCat SuperKarts 2.2.3 on the given profile, its renderer sandboxed",
+      "ok": true
+    },
+    {
+      "name": "the language chooser opens first; Nederlands starts the Dutch edition",
+      "ok": true
+    },
+    {
+      "name": "the intro plays and Enter leads to the menu",
+      "ok": true
+    },
+    {
+      "name": "the page is rcsk://game, a secure context and cross-origin isolated",
+      "ok": true
+    },
+    {
+      "name": "the protocol: isolation headers and the policy on every answer, types, ranges, refusals",
+      "ok": true
+    },
+    {
+      "name": "every rcsk.* key the 1.0.x app wrote is there, unchanged",
+      "ok": true
+    },
+    {
+      "name": "the menu shows the 1.0.x saves: Adventure profile, highscore, settings",
+      "ok": true
+    },
+    {
+      "name": "the menu bar is the JS app's: Spel, Bewerken, Beeld (F11)",
+      "ok": true
+    },
+    {
+      "name": "F11 toggles fullscreen (Electron's window state; no window manager here)",
+      "ok": true
+    },
+    {
+      "name": "a second start with the same profile hands over to the running window and exits",
+      "ok": true
+    },
+    {
+      "name": "a QuickRace starts from the menu, runs the recompiled race and draws",
+      "ok": true
+    },
+    {
+      "name": "Esc and J leave the race for the menu",
+      "ok": true
+    },
+    {
+      "name": "navigation stays on the game: other pages, other origins and new windows are refused",
+      "ok": true
+    },
+    {
+      "name": "a relaunch with --skip-intro opens the menu with the saves kept",
+      "ok": true
+    },
+    {
+      "name": "Stoppen > Ja in the menu closes the app",
+      "ok": true
+    }
+  ],
+  "pageErrors": []
+}
