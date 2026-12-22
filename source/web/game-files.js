@@ -36,6 +36,23 @@ const INI = /\.ini$/i;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// A browser can cache an incomplete range. Once validation rejects it, repeat the
+// same range over the network; all normal reads continue to use the HTTP cache.
+function readOptions(range, refresh) {
+  const options = {};
+  if (range) options.headers = { Range: `bytes=${range[0]}-${range[1] - 1}` };
+  if (refresh) options.cache = 'reload';
+  return options;
+}
+
+function readSync(url, range, refresh) {
+  return syncGet(url, xhr => {
+    xhr.responseType = 'arraybuffer';
+    if (refresh) xhr.setRequestHeader('Cache-Control', 'no-cache');
+    if (range) xhr.setRequestHeader('Range', `bytes=${range[0]}-${range[1] - 1}`);
+  });
+}
+
 /**
  * What is wrong with an answer, or null: a range must come as 206 with its own Content-Range and exactly its bytes, or as
  * 200 with the whole file (a server that ignores Range); a whole file as 200 with its size from files.json.
@@ -179,14 +196,14 @@ export class GameFiles {
   async get(f, range) {
     const arc = this.share && range && this.share.archives[f.name];
     if (arc) return this.assemble(arc, range, (src, a, b) => this.part(src, a, b));
-    let error = null;
+    let error = null, refresh = false;
     for (let t = 0; t < TRIES; t++) {
       if (t) await sleep(t * 500);
       try {
-        const r = await fetchOk(this.url(f.name), range ? { headers: { Range: `bytes=${range[0]}-${range[1] - 1}` } } : undefined);
+        const r = await fetchOk(this.url(f.name), readOptions(range, refresh));
         const b = new Uint8Array(await r.arrayBuffer());
         const bad = answerProblem(f, range, r.status, r.headers.get('Content-Range'), b.length);
-        if (bad) { error = new Error(bad); continue; }
+        if (bad) { refresh = true; error = new Error(bad); continue; }
         this.fetched.requests++; this.fetched.bytes += b.length;
         return b;
       } catch (e) { error = e; if (/HTTP 404/.test(e.message)) break; }
@@ -205,13 +222,14 @@ export class GameFiles {
       this.demand.last = [...this.demand.last.slice(-7), `${f.name}@${range[0]}+${range[1] - range[0]}`];
       return { bytes, whole: false };
     }
+    let refresh = false;
     for (let t = 0; t < TRIES; t++) {
       let x;
       try {
-        x = syncGet(this.url(f.name), (q) => { q.responseType = 'arraybuffer'; if (range) q.setRequestHeader('Range', `bytes=${range[0]}-${range[1] - 1}`); });
+        x = readSync(this.url(f.name), range, refresh);
       } catch (e) { if (/HTTP 404/.test(e.message)) return null; continue; }
       const b = new Uint8Array(x.response);
-      if (answerProblem(f, range, x.status, x.getResponseHeader('Content-Range'), b.length)) continue;
+      if (answerProblem(f, range, x.status, x.getResponseHeader('Content-Range'), b.length)) { refresh = true; continue; }
       this.demand.requests++; this.demand.bytes += b.length; this.demand.ms += performance.now() - t0;
       this.demand.last = [...this.demand.last.slice(-7), range ? `${f.name}@${range[0]}+${range[1] - range[0]}` : f.name];
       return { bytes: b, whole: x.status === 200 };
@@ -269,14 +287,14 @@ export class GameFiles {
 
   async partFetch({ url, size }, a, b) {
     const f = { name: decodeURIComponent(url.replace(/^.*\//, '')), size };
-    let error = null;
+    let error = null, refresh = false;
     for (let t = 0; t < TRIES; t++) {
       if (t) await sleep(t * 500);
       try {
-        const r = await fetchOk(url, { headers: { Range: `bytes=${a}-${b - 1}` } });
+        const r = await fetchOk(url, readOptions([a, b], refresh));
         const bytes = new Uint8Array(await r.arrayBuffer());
         const bad = answerProblem(f, [a, b], r.status, r.headers.get('Content-Range'), bytes.length);
-        if (bad) { error = new Error(bad); continue; }
+        if (bad) { refresh = true; error = new Error(bad); continue; }
         if (r.status === 200) { this.sources.set(url, bytes); return bytes.subarray(a, b); }
         return bytes;
       } catch (e) { error = e; if (/HTTP 404/.test(e.message)) break; }
@@ -289,11 +307,12 @@ export class GameFiles {
     const kept = this.sources.get(url);
     if (kept) return kept.subarray(a, b);
     const f = { name: decodeURIComponent(url.replace(/^.*\//, '')), size };
+    let refresh = false;
     for (let t = 0; t < TRIES; t++) {
       let x;
-      try { x = syncGet(url, (q) => { q.responseType = 'arraybuffer'; q.setRequestHeader('Range', `bytes=${a}-${b - 1}`); }); } catch (e) { if (/HTTP 404/.test(e.message)) break; continue; }
+      try { x = readSync(url, [a, b], refresh); } catch (e) { if (/HTTP 404/.test(e.message)) break; continue; }
       const bytes = new Uint8Array(x.response);
-      if (answerProblem(f, [a, b], x.status, x.getResponseHeader('Content-Range'), bytes.length)) continue;
+      if (answerProblem(f, [a, b], x.status, x.getResponseHeader('Content-Range'), bytes.length)) { refresh = true; continue; }
       if (x.status === 200) { this.sources.set(url, bytes); return bytes.subarray(a, b); }
       return bytes;
     }

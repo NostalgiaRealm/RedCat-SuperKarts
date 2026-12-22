@@ -178,7 +178,18 @@ export class TouchControls {
     const visible = show && !(waiting && pauseKind === REQUESTER);
     if (this.root.hidden === visible) {
       this.root.hidden = !visible;
-      if (!visible) this.releaseAll();
+      if (visible) {
+        // A previous race may have exhausted the download retries during an outage.
+        // A lazy image with a failed request stays broken when it is simply shown again.
+        for (const image of this.root.querySelectorAll('img[src]')) {
+          if (image.complete && !image.naturalWidth) {
+            delete image.dataset.gateTries;
+            image.src = image.getAttribute('src');
+          }
+        }
+      } else {
+        this.releaseAll();
+      }
     }
     const inert = !!held || (waiting && pauseKind === PAUSE);
     if (inert !== this.inert) {

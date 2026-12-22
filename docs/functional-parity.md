@@ -7,9 +7,11 @@ configurations below and, for a website release, the upgrade and request-limit c
 circuit, mode, difficulty, Adventure event and edition) was not done and is not required.** Intentional changes are
 listed in [intentional-differences.md](intentional-differences.md); this page links them rather than repeating them.
 
-## 2.2.2
+## 2.2.3
 
-The public release packages the corrected starting grid shown below. The previous published version, 2.2.1, used a two-step language selector. The missing ears only affected an intermediate development build. [Release notes](releases/2.2.2.md).
+The public release packages the corrected starting grid shown below. The previous published version, 2.2.1, used a two-step language selector. The missing ears only affected an intermediate development build. [Release notes](releases/2.2.3.md).
+
+Two additional issues surfaced while testing the 2.2.2 candidate under download limits. After a 90-second outage, retrying a race could leave the visible steering wheel and brake without artwork. Reopening the controls now re-requests failed images. Another run received an incomplete archive range and retried the same cached response. Once validation rejects the bytes, the retry requests a fresh response from the network. The request-limit test selects the edition through its kart and checks the lazy images once the touch controls appear.
 
 Independent hosting regression: with the old Nginx example a missing immutable file returned 404 with `Cache-Control: public, max-age=31536000, immutable`. An out-of-bounds range could inherit that cache policy too. The new example returns 404 and 416 with a single `Cache-Control: no-store`, preserves the representation length on 416 and serves exact uncompressed ranges. The self-host test checks the entry point, app, original data and both editions’ asset directories with identity and gzip accepted. [Standalone Nginx configuration](nginx-selfhost.conf).
 

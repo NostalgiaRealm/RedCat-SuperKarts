@@ -1,6 +1,6 @@
 # Plan
 
-Released as **2.0.0** on 2026-11-25 ([release notes](docs/releases/2.0.0.md)); latest **2.2.2** (2026-12-22, [release notes](docs/releases/2.2.2.md)).
+Released as **2.0.0** on 2026-11-25 ([release notes](docs/releases/2.0.0.md)); latest **2.2.3** (2026-12-23, [release notes](docs/releases/2.2.3.md)).
 
 Goal: RedCat SuperKarts with the original race code (recompiled `rcskspel.dat`) and the JavaScript
 reconstruction's menu, saves and extra settings, released the way RedCat Spookkasteel 2.0.0 was. The JS

@@ -136,3 +136,41 @@ test('a shared archive from a server that ignores Range: each source comes whole
   assert.equal(log.filter((x) => x === 'nl/nl.img').length, 1);
   assert.equal(log.filter((x) => x === 'de/big.img.delta').length, 1);
 });
+
+test('a short cached 206 is replaced with the exact requested range', async () => {
+  const files = new GameFiles(name => name, manifest, null);
+  const original = Uint8Array.of(42, 43, 44);
+  const calls = [];
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, range: options.headers.Range, cache: options.cache });
+    return new Response(options.cache === 'reload' ? original : original.slice(0, 2), {
+      status: 206, headers: { 'Content-Range': 'bytes 4-6/200' },
+    });
+  };
+  const expected = [
+    { url: 'big.img', range: 'bytes=4-6', cache: undefined },
+    { url: 'big.img', range: 'bytes=4-6', cache: 'reload' },
+  ];
+  const file = { name: 'big.img', size: 200 };
+  assert.deepEqual(await files.get(file, [4, 7]), original);
+  assert.deepEqual(calls.splice(0), expected);
+  assert.deepEqual(await files.partFetch({ url: 'big.img', size: 200 }, 4, 7), original);
+  assert.deepEqual(calls, expected);
+
+  const syncRequests = [];
+  globalThis.XMLHttpRequest = class {
+    headers = {};
+    open() {}
+    setRequestHeader(k, v) { this.headers[k] = v; }
+    getResponseHeader() { return 'bytes 4-6/200'; }
+    send() {
+      syncRequests.push(this.headers);
+      this.status = 206;
+      this.response = (this.headers['Cache-Control'] === 'no-cache' ? original : original.slice(0, 2)).buffer;
+    }
+  };
+  assert.deepEqual(files.getSync(file, [4, 7]).bytes, original);
+  assert.deepEqual(files.partSync({ url: 'big.img', size: 200 }, 4, 7), original);
+  const attempts = [{ Range: 'bytes=4-6' }, { Range: 'bytes=4-6', 'Cache-Control': 'no-cache' }];
+  assert.deepEqual(syncRequests, [...attempts, ...attempts]);
+});

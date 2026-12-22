@@ -1,8 +1,8 @@
 # RedCat SuperKarts, recompiled
 
-**Version 2.2.2** opens on the Nederland starting grid. Choose RedCat for Nederlands or Brutus for Deutsch. Brutus’s complete head and both ears are visible on the German kart.
+**Version 2.2.3** opens on the Nederland starting grid. Choose RedCat for Nederlands or Brutus for Deutsch. Brutus’s complete head and both ears are visible on the German kart.
 
-[Play in the browser](https://games.nostalgiarealm.com/redcatsuperkarts/) · [GitHub downloads](https://github.com/NostalgiaRealm/RedCat-SuperKarts/releases/tag/v2.2.2) · [GitLab downloads](https://gitlab.com/Nostalgia_Realm/RedCat-SuperKarts/-/releases/v2.2.2) · [Release notes](docs/releases/2.2.2.md) · [Changelog](CHANGELOG.md)
+[Play in the browser](https://games.nostalgiarealm.com/redcatsuperkarts/) · [GitHub downloads](https://github.com/NostalgiaRealm/RedCat-SuperKarts/releases/tag/v2.2.3) · [GitLab downloads](https://gitlab.com/Nostalgia_Realm/RedCat-SuperKarts/-/releases/v2.2.3) · [Release notes](docs/releases/2.2.3.md) · [Changelog](CHANGELOG.md)
 
 The chooser checks cover both editions, desktop and phone layouts, and saved profiles. Driving checks cover the first Dutch Adventure event and a QuickRace smoke test on each circuit. [Tests and screenshots](docs/functional-parity.md#starting-grid-language-chooser-local-build-2026-12-22). [Build the desktop apps](docs/building.md#from-a-clone-of-the-release-tag) or [host the browser export](docs/hosting.md#on-a-server-of-your-own).
 
@@ -165,7 +165,7 @@ RCSK_PYTHON=~/.local/share/reverse-engineering/python-analysis/bin/python npm ru
 Run a race without a browser (boot, 400 ticks of 25 ms with throttle held, the player's position every 40):
 
 ```bash
-node tools/run-headless.mjs --ticks 400 --gas --pos-every 40
+node tools/run-headless.mjs --data game-data/nl --ticks 400 --gas --pos-every 40
 ```
 
 The game: start the server and open <http://127.0.0.1:4190/> (the intro, then the menu). A race on its own, for

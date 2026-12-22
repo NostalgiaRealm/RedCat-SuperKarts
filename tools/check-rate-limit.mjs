@@ -83,7 +83,7 @@ const check = (name, ok, detail = '') => { checks.push({ name, ok: !!ok, detail:
 const result = { limit, windowMs, status, retryAfter, blackout, site: site || null, upstream: upstream ? `127.0.0.1:${upstream}${prefix}` : null, lang, phases: {}, checks, requestsOutside: [] };
 let failed = true;
 try {
-  const context = await browser.newContext({ viewport: { width: 1024, height: 768 } });
+  const context = await browser.newContext({ hasTouch: true, viewport: { width: 1024, height: 768 } });
   const page = await context.newPage();
   // every request goes to the server under test (the page's own origin and prefix)
   page.on('request', (r) => { const u = r.url(); if (!u.startsWith(BASE) && !u.startsWith('data:') && !u.startsWith('blob:')) result.requestsOutside.push(u); });
@@ -119,10 +119,12 @@ try {
   const menu = await form('TFRMMAIN', 240000).then(() => true, () => false);
   check('the main menu shows', menu, `after ${((Date.now() - t0) / 1000).toFixed(1)} s`);
   await page.waitForTimeout(1500);
-  // a refused picture is asked again after the gate's wait (fetch-gate.js retryElements): up to a minute
-  await until(() => [...document.images].filter((i) => i.isConnected && i.getAttribute('src')).every((i) => i.complete && i.naturalWidth > 0), null, 60000).catch(() => {});
-  const images = await page.evaluate(() => [...document.images].filter((i) => i.isConnected && i.getAttribute('src')).map((i) => ({ src: i.getAttribute('src'), ok: i.complete && i.naturalWidth > 0 })));
-  check('every picture of the main menu loaded', images.length > 0 && images.every((i) => i.ok), images.filter((i) => !i.ok).map((i) => i.src).join(' ') || images.length + ' pictures');
+  // The race controls are hidden here and use loading="lazy". Chromium only requests
+  // those images when it shows the controls; check them during the race below.
+  const menuImages = page.locator('#screen img[src]');
+  await until(() => [...document.querySelectorAll('#screen img[src]')].every(i => i.complete && i.naturalWidth), null, 60000).catch(() => {});
+  const images = await menuImages.evaluateAll(imgs => imgs.map(i => ({ src: i.getAttribute('src'), ok: i.complete && i.naturalWidth > 0 })));
+  check('every picture of the main menu loaded', images.length > 0 && images.every(i => i.ok), images.filter(i => !i.ok).map(i => i.src).join(' ') || images.length + ' pictures');
   phase('menu');
 
   /** QuickRace with the first character, country `country` (0 or 1), to the racing phase. */
@@ -171,6 +173,14 @@ try {
   if (limit && !blackout) check('the limit refused requests', counts.refused > 0, `${counts.refused} of ${counts.requests} refused`);
   if (blackout) check('the blackout refused requests', counts.refused > 0, `${counts.refused} refused`);
   if (started) {
+    const touchImages = page.locator('#touch-controls img[src]');
+    await until(() => [...document.querySelectorAll('#touch-controls img[src]')].every(i => i.getClientRects().length && i.complete && i.naturalWidth), null, 60000).catch(() => {});
+    const controls = await touchImages.evaluateAll(imgs => imgs.map(i => ({
+      src: i.getAttribute('src'), visible: !!i.getClientRects().length, width: i.naturalWidth,
+    })));
+    result.touchControls = controls;
+    check('the visible touch controls have decoded artwork', controls.length === 3 && controls.every(i => i.visible && i.width > 0), JSON.stringify(controls));
+
     await page.evaluate(() => { window.rcsk.runner.on('stats', (d) => { window.__kmh = Math.max(window.__kmh || 0, d.kmh || 0); }); });
     await page.keyboard.down('ArrowUp'); await page.waitForTimeout(2500); await page.keyboard.up('ArrowUp');
     const kmh = await page.evaluate(() => window.__kmh || 0);

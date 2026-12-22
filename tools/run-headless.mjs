@@ -2,12 +2,13 @@
 // Runs the recompiled race without a browser, against the original installation's data folder.
 // For boot checks, listing the files a race reads, and counting what it draws.
 //   node tools/run-headless.mjs [--data DIR] [--ticks 200] [--etappe 0] [--car 0] [--race 0] [--difficulty 1] [--gas] [--trace-api]
-// DIR defaults to SUPERKARTS_DATA, else the installation copy inside the SuperKarts reconstruction. --etappe (country,
+// DIR defaults to SUPERKARTS_DATA, the restored game-data/nl, or the legacy installation copy. --etappe (country,
 // track.ini order NED DUI ENG FRA SPA ITA), --car (character: RedCat, WhizzKitty, Brutus, Max), --race (Landenrace,
 // Tijdrace, Sterrenrace, duel) and --difficulty go through the menu's handoff (source/host/race-handoff.js).
-import { readFileSync, readdirSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync, mkdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { DEFAULT_DATA } from './game-data.mjs';
 import { Vfs } from '../source/host/vfs.js';
 import { Race } from '../source/host/race.js';
 import { writeHandoff } from '../source/host/race-handoff.js';
@@ -18,9 +19,8 @@ const opt = (name, def) => {
   return k < 0 ? def : process.argv[k + 1];
 };
 const flag = (name) => process.argv.includes('--' + name);
-const DEFAULT_DATA = join(ROOT, '..', 'RedCat Superkarts', 'evidence', 'native', 'runtime', 'wineprefix', 'drive_c',
-  'Program Files (x86)', 'Davilex', 'RedCat Super Karts', 'data');
-const dataDir = opt('data', process.env.SUPERKARTS_DATA || DEFAULT_DATA);
+const restored = join(ROOT, 'game-data', 'nl');
+const dataDir = opt('data', process.env.SUPERKARTS_DATA || (existsSync(join(restored, 'rcs.img')) ? restored : DEFAULT_DATA));
 const gameDir = opt('game', join(ROOT, 'public/game'));
 const ticks = Number(opt('ticks', 200));
 
@@ -28,6 +28,7 @@ const meta = JSON.parse(readFileSync(join(gameDir, 'rcskspel.meta.json'), 'utf8'
 const codeMap = new Uint8Array(readFileSync(join(gameDir, 'rcskspel.codemap.bin')));
 const vfs = new Vfs();
 for (const name of readdirSync(dataDir)) {
+  if (name === 'SHA256SUMS' || /\.part-\d+$/.test(name)) continue;
   const p = join(dataDir, name);
   if (statSync(p).isFile()) vfs.addLazy(name, statSync(p).size, () => new Uint8Array(readFileSync(p)));
 }

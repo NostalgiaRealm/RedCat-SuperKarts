@@ -1,10 +1,11 @@
 # Changelog
 
-## 2.2.2 — 2026-12-22
+## 2.2.3 — 2026-12-23
 
 - The Dutch and German edition chooser now opens on a starting grid made from SuperKarts artwork. Click or tap a kart, press Enter with a kart focused, or select it with the controller. The game remembers your choice.
 - Restored Brutus’s full head and both ears on the German kart, including the far ear obscured in the circuit illustration.
-- Fixed controller navigation between the two editions and kept the language buttons in place while the title loads and when phones rotate. [Release notes](docs/releases/2.2.2.md).
+- Fixed controller navigation between the two editions and kept the language buttons in place while the title loads and when phones rotate. [Release notes](docs/releases/2.2.3.md).
+- After a prolonged download outage, retrying a race restores the touch controls’ artwork. An incomplete cached archive range is fetched again from the network. Both fixes resulted from the pre-release checks.
 
 ## 2.2.1 — 2026-12-21
 
