@@ -8,7 +8,10 @@
 :root{color-scheme:dark;font-family:'Original Comic Sans',Arial,sans-serif;color:#fff;background:#10192b;font-synthesis:none}
 .native-wrap{display:grid;place-items:center;min-height:calc(100dvh - 32px)}
 .native-stage{position:relative;container-type:inline-size;aspect-ratio:4/3;width:min(100%,calc((100dvh - 32px)*var(--native-aspect,1.3333333)));overflow:hidden}
+/* a window smaller than the 640x480 menu: the menu's scale, but not under its own size while the page has room for that */
+.native-stage.native-window{width:min(100%,calc((100dvh - 32px)*var(--native-aspect)),max(calc(var(--native-width)*1px),calc(var(--native-width)/640*min(100%,calc((100dvh - 32px)*4/3)))))}
 .native-image,.native-label,.native-button{position:absolute;min-height:0;object-fit:contain}
+.native-image.native-stretch{object-fit:fill}
 .native-label{color:#111;text-align:center;display:flex;align-items:center;justify-content:center;font-family:'Original Comic Sans',Arial,sans-serif;font-weight:bold}
 .native-button{background:var(--up) center/100% 100% no-repeat;border:0;border-radius:0;box-shadow:none;color:var(--font-color,#000);font-family:'Original Comic Sans',Arial,sans-serif;font-size:2.34375cqw;padding:0;transition:none;font-weight:bold}
 .native-button span{position:absolute;left:8%;right:8%;top:28%;line-height:1.1;white-space:nowrap}

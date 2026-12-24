@@ -43,7 +43,6 @@ const SLOT_BYTES = 8 << 20;
 // renderer grows it on other shapes so its edges stay off screen.
 const FLAG_VERTS = [0x005091a0, 0x005091a0 + 10 * 34 * 32];
 const AHEAD = 1;
-const STALL_MS = 2000;
 
 /** RGB 565 -> RGBA bytes, the keyed texel transparent (alpha 0, black). */
 export function rgbaOf(u16, ptr, pitch, sx, sy, w, h, key, out, at) {
@@ -312,14 +311,16 @@ export function createRecorder(port, ctrl, opts = {}) {
       if (port) port.postMessage({ reset: true, ended: true });
       textures.clear();
     },
-    /** Keeps the game thread at most AHEAD frames ahead of the render worker; a dead or stalled worker is left behind. */
+    /** Keeps the game thread at most AHEAD frames ahead of the render worker. A worker that stands still (a busy machine,
+     * a graphics driver's hiccup) is waited for, so the race stands still with its picture and both go on together: up to
+     * 2.2.4 it was given up after two seconds, and the race ran on behind a frozen picture until its end
+     * (tools/check-render-stall.mjs). Only a dead one (CTRL.DEAD: an error, or it never started) is left behind. */
     pace() {
       if (!ctrl || off) return;
-      const t = performance.now();
       for (;;) {
         const done = Atomics.load(ctrl, CTRL.FRAMES);
         if (((sent - done) | 0) <= AHEAD || Atomics.load(ctrl, CTRL.PAUSED)) return;
-        if (Atomics.load(ctrl, CTRL.DEAD) || performance.now() - t > STALL_MS) { off = true; return; }
+        if (Atomics.load(ctrl, CTRL.DEAD)) { off = true; return; }
         Atomics.wait(ctrl, CTRL.FRAMES, done, 50);
       }
     },

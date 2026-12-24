@@ -30,6 +30,9 @@ export class NativeMenu {
     const form=this.forms[formName],defs={},manifest=this.manifest,onPress=this.onPress,language=this.language||{};
     const stageWidth=form.properties.ClientWidth||640,stageHeight=form.properties.ClientHeight||480;
     stage.style.aspectRatio=`${stageWidth}/${stageHeight}`;stage.style.setProperty('--native-aspect',stageWidth/stageHeight);
+    // recomp: the forms smaller than the 640x480 menu (requester, name entry, control settings) are windows over it on
+    // Windows, in the same pixels: they keep the menu's scale (style.css .native-window) instead of filling the page.
+    if(stageWidth<640){stage.classList.add('native-window');stage.style.setProperty('--native-width',stageWidth);}
     for(const f of [this.forms.TDATAMODULE1,form])for(const item of f.children)if(item.class==='TDaviGraphicDef')defs[item.name]=item.properties;
     function node(item,parent,offsetX=0,offsetY=0){
       const p={...item.properties,...properties[item.name]};if(p.Visible===false||hidden.includes(item.name))return;
@@ -38,6 +41,8 @@ export class NativeMenu {
       if(item.class==='TDaviImage'){
         const file=images[item.name]??p['LinkedDIB.Filename'];if(!file)return;
         element=document.createElement('img');element.src=file.startsWith('/')?file:artPath(file);element.alt='';element.draggable=false;element.className='native-image';
+        // recomp: Stretch draws the whole picture over the control's rectangle, whatever its shape (0x451af0, StretchDIBits)
+        if(p.Stretch)element.classList.add('native-stretch');
         const original=manifest[file.replace('(IMAGEBASE)','')];
         if(original&&!p.Stretch&&p.Align!=='alClient'){w=original.width;h=original.height;}
       }else if(item.class==='TLabel'){

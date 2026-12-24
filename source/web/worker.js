@@ -116,7 +116,7 @@ async function runRace(d) {
   Atomics.store(ctrl, CTRL_WAITING, 0);
   Atomics.store(ctrl, CTRL.PAUSE_KIND, 0);
   Atomics.store(ctrl, CTRL.FLIGHT_ACTIVE, 0);
-  Atomics.store(ctrl, CTRL.DEAD, 0);
+  Atomics.compareExchange(ctrl, CTRL.DEAD, 1, 0);      // an error in the last race's drawing; 2 (it never started) stays
   for (const w of [CTRL.SAFE_STUCK, CTRL.SAFE_NPC, CTRL.SAFE_KEYS]) Atomics.store(ctrl, w, 0);
   const progress = (stage, percent) => post({ t: 'progress', race: raceNo, stage, percent });
   progress('files', 0);

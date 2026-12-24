@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.5 — 2026-12-24
+
+- **Small windows in the menus:** in the Ja/Nee and Ja/Nein windows, the notices and the name entry, RedCat, the text and the buttons stuck out of the blue frame, and the window was about twice as large as the menu it belongs to. Everything is inside the frame again, at the size of the menu. The key settings and the two panels of Instellingen had the same narrow frame. Both editions. Reported by a player.
+- **Frozen picture during a race:** when drawing stood still for more than two seconds, for example on a very busy computer, the picture stayed frozen until the end of that race while the race ran on. The race now waits for the picture and both go on together. [Release notes](docs/releases/2.2.5.md).
+
 ## 2.2.4 — 2026-12-24
 
 - **German country names in Punktestand:** the German edition showed the Dutch names (NEDERLAND, ENGELAND) under the flags. It now shows Niederlande, Deutschland, Grossbritannien, Frankreich, Spanien and Italien, as the German original does. The Dutch edition is unchanged. Reported by a player. [Release notes](docs/releases/2.2.4.md).

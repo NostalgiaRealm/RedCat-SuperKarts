@@ -242,7 +242,11 @@ export class RaceRunner {
     this.drawsOnPage = drawsOnPage();
     this.renderWorker = this.drawsOnPage ? new PageRenderThread() : new Worker(new URL('./web/render-worker.js', import.meta.url), { type: 'module' });
     this.renderWorker.onmessage = (e) => this.onRender(e.data);
-    this.renderWorker.onerror = (e) => this.emit('log', 'render worker: ' + (e.message || e));
+    this.renderWorker.onerror = (e) => {
+      // it did not load: no race waits for its pictures (recorder.js pace())
+      if (!this.renderReady) Atomics.store(ctrl, CTRL.DEAD, 2);
+      this.emit('log', 'render worker: ' + (e.message || e));
+    };
     const size = this.drawingSize();
     this.size = size;
     Atomics.store(ctrl, CTRL.ASPECT, Math.round(size.width / size.height * 1e6));
@@ -826,6 +830,7 @@ export class RaceRunner {
         this.emit('fallback', this.fallback);
         if (restored) this.resize(true);
       } else if (d.t === 'ready' || (this.asked && d.id === this.asked.id)) this.lastGood = d.t === 'ready' ? renderChoice(this.settings) : this.asked.render;
+      if (d.t === 'ready') this.renderReady = true;
       this.supportedSamples = d.supportedSamples;
       this.msaaStatus = { ...this.msaaStatus, actualSamples: d.samples, supportedSamples: [...d.supportedSamples] };
       this.renderSize = { width: d.width, height: d.height, samples: d.samples };

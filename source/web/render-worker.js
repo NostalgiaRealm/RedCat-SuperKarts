@@ -213,7 +213,7 @@ export function startRenderThread(where) {
         fps.reset();
       }
     } catch (err) {
-      if (ctrl) Atomics.store(ctrl, CTRL.DEAD, 1);
+      if (ctrl) Atomics.store(ctrl, CTRL.DEAD, d.t === 'init' ? 2 : 1);
       fatal(err);
     }
   };

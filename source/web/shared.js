@@ -3,7 +3,7 @@
 // runs comes through here: input, the page being hidden, frames the render worker has drawn.
 
 // Control words (Int32Array). FRAMES: frames the render worker has drawn (the recorder paces on it); DEAD: the
-// render worker failed; PAUSED: the page is hidden (the game thread sleeps, also inside the game's own waits); TICKS,
+// render worker failed (1: an error while drawing, cleared by the next race; 2: it never started); PAUSED: the page is hidden (the game thread sleeps, also inside the game's own waits); TICKS,
 // PHASE: what the game thread tells the page (passes of the loop, the race phase 0x53b9c0; -1 before a race's first
 // pass and after its end). The page runs many races with the same memory (source/race-runner.js): FRAMES keeps
 // counting across them, the rest is set anew per race. ASPECT: the drawing's width / height in

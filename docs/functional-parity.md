@@ -7,6 +7,19 @@ configurations below and, for a website release, the upgrade and request-limit c
 circuit, mode, difficulty, Adventure event and edition) was not done and is not required.** Intentional changes are
 listed in [intentional-differences.md](intentional-differences.md); this page links them rather than repeating them.
 
+## 2.2.5
+
+| # | Area | Before | Now | Edition, platform | Player impact | Status | Regression check |
+|---|---|---|---|---|---|---|---|
+| M2 | The menu's small windows: quit, delete player, notices, name entry (`TFRMREQUESTER`, `TFRMEDITBOX`), key settings (`TFRMCONTROLSETTINGS`), the two panels of Instellingen | In a landscape window the 640x480 frame picture kept its 4:3 shape (`object-fit: contain`) in a form of 457x236, so RedCat, the text and Nee/Nein lay beside or across the frame. To reproduce in 2.2.4: Stoppen in the main menu. [Before](../evidence/prompt-boxes/before-de-wide-quit.webp). The original stretches the picture over the whole form (`Stretch`, `alClient`; 0x451af0, StretchDIBits) | The picture fills the form as in the original. [Quit](../evidence/prompt-boxes/de-wide-quit.webp), [notice](../evidence/prompt-boxes/nl-wide-locked.webp), [name](../evidence/prompt-boxes/nl-wide-name.webp) | Both editions, web and desktop, since 2.0.0; upright phones were right | Looked broken; the buttons did work | Fixed | `tools/checks/menu/check-prompt-boxes.mjs` (fails on the 2.2.4 code) |
+| M3 | Scale of the same windows | They filled the page: 4.1 times the original size at 1920x1080, with the menu at 2.2 | The menu's scale, as on Windows, where they lie over the menu in the same pixels; never under 457 CSS pixels wide while the page has room, so the buttons stay usable on a phone held sideways ([phone](../evidence/prompt-boxes/nl-phone-quit.webp)) | As M2 | Text and buttons jumped in size | Fixed | The same check |
+| M4 | Language button (文 / A) over the main menu | In landscape it covers the top of the Instellingen button, on a phone held sideways its middle | – | Both editions, landscape | A tap on the middle of Instellingen returns to the language chooser; the sides of the button work | Open | – |
+| R1 | Picture during a race | When the drawing thread stood still for more than two seconds, the game thread stopped sending pictures until the race ended (`recorder.js` `pace()`, `STALL_MS`): the race ran on behind a frozen picture. Found in this release round: the representative event stood still at 18.27 s on an overloaded machine. To reproduce in 2.2.4: stop the browser's GPU process for 5 s during a race; afterwards 67 passes gave 0 pictures. In the original the game loop itself draws, so it cannot run ahead of its picture | The race waits for the picture and goes on with it. A drawing thread that failed or never started is still left behind | Both editions, every platform | The rest of the race was unplayable | Fixed | `tools/check-render-stall.mjs` ([before](../evidence/render-stall/before.json), [after](../evidence/render-stall/after.json)) |
+
+Still different: on Windows the menu stays visible behind these windows; the port shows them on its plain background.
+
+Tested on the packaged build `ee1f5119433b` (2026-12-24): six windows in both editions at 1920x1080, 1024x768, 700x640, 844x390 and 390x844, with every message of the menu in the quit window, in Playwright Chromium, Firefox and WebKit ([30 of 30](../evidence/prompt-boxes/result.json)); the menu check (15 of 15) and 68 unit tests. The race's own quit screen is a full-screen picture drawn by the original code and was right. No desktop packages or Android device were tried with this change.
+
 ## 2.2.4
 
 | # | Area | Before | Now | Edition, platform | Player impact | Status | Regression check |
