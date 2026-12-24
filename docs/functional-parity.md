@@ -7,6 +7,16 @@ configurations below and, for a website release, the upgrade and request-limit c
 circuit, mode, difficulty, Adventure event and edition) was not done and is not required.** Intentional changes are
 listed in [intentional-differences.md](intentional-differences.md); this page links them rather than repeating them.
 
+## 2.2.4
+
+| # | Area | Before | Now | Edition, platform | Player impact | Status | Regression check |
+|---|---|---|---|---|---|---|---|
+| M1 | Highscore screen, country caption | 2.1.0–2.2.3 showed the internal Dutch names (NEDERLAND, DUITSLAND, ENGELAND …) in Punktestand. To reproduce: Deutsch, Punktestand. The German menu program reads its display names there (0x47719c, table 0x47bc98); the Dutch one reads the internal names (0x476cd8, table 0x47bc80). The edition comparison masked table addresses and had marked the routine identical ([menu-differences.md](../original-source-de/menu-differences.md)) | Niederlande, Deutschland, Grossbritannien, Frankreich, Spanien, Italien. Dutch keeps NEDERLAND … ITALIE, as its original | German, all platforms | wrong language in one caption | fixed, retested in Chromium, landscape and portrait, all six countries in both editions; established from the original programs' code and data, not by running them | `tools/checks/menu/check-highscore-names.mjs` (fails on 2.2.3), `evidence/highscore-names/` |
+
+Not a defect: the country menus of the German edition start with the Netherlands. The German original does the same:
+country index 0 is the Netherlands and its left arrow is off there, and the Adventure forms put the Dutch flag first.
+Only its Adventure campaign starts in Germany (`DU shellimg.dat`), which the port follows.
+
 ## 2.2.3
 
 The public release packages the corrected starting grid shown below. The previous published version, 2.2.1, used a two-step language selector. The missing ears only affected an intermediate development build. [Release notes](releases/2.2.3.md).

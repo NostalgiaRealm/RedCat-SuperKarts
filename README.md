@@ -1,10 +1,10 @@
 # RedCat SuperKarts, recompiled
 
-**Version 2.2.3** opens on the Nederland starting grid. Choose RedCat for Nederlands or Brutus for Deutsch. Brutus’s complete head and both ears are visible on the German kart.
+**Version 2.2.4** shows the German country names in the German highscores. The game opens on the Nederland starting grid. Choose RedCat for Nederlands or Brutus for Deutsch. Brutus’s complete head and both ears are visible on the German kart.
 
-[Play in the browser](https://games.nostalgiarealm.com/redcatsuperkarts/) · [GitHub downloads](https://github.com/NostalgiaRealm/RedCat-SuperKarts/releases/tag/v2.2.3) · [GitLab downloads](https://gitlab.com/Nostalgia_Realm/RedCat-SuperKarts/-/releases/v2.2.3) · [Release notes](docs/releases/2.2.3.md) · [Changelog](CHANGELOG.md)
+[Play in the browser](https://games.nostalgiarealm.com/redcatsuperkarts/) · [GitHub downloads](https://github.com/NostalgiaRealm/RedCat-SuperKarts/releases/tag/v2.2.4) · [GitLab downloads](https://gitlab.com/Nostalgia_Realm/RedCat-SuperKarts/-/releases/v2.2.4) · [Release notes](docs/releases/2.2.4.md) · [Changelog](CHANGELOG.md)
 
-The chooser checks cover both editions, desktop and phone layouts, and saved profiles. Driving checks cover the first Dutch Adventure event and a QuickRace smoke test on each circuit. [Release tests and screenshots](docs/functional-parity.md#223). [Build the desktop apps](docs/building.md#from-a-clone-of-the-release-tag) or [host the browser export](docs/hosting.md#on-a-server-of-your-own).
+The chooser checks cover both editions, desktop and phone layouts, and saved profiles. Driving checks cover the first Dutch Adventure event and a QuickRace smoke test on each circuit. [Release tests and screenshots](docs/functional-parity.md#224). [Build the desktop apps](docs/building.md#from-a-clone-of-the-release-tag) or [host the browser export](docs/hosting.md#on-a-server-of-your-own).
 
 > **This is a static recompilation, not a reconstruction.** From version 2.0.0 RedCat SuperKarts runs the
 > game's own original race program, `rcskspel.dat` (Davilex, 2000), recompiled from x86 machine code to
@@ -28,7 +28,7 @@ differs from the original on purpose is listed in [`docs/intentional-differences
 - **Saves:** profiles, highscores, records, unlocks and settings of 1.0.x carry over, on the website and in the
   desktop app ([Saves](#saves)).
 - **Test coverage** includes all six circuits, both languages, the first Adventure event with a failed
-  qualification and retry, and reopening a saved profile. [Version 2.2.3 test record](docs/functional-parity.md#223).
+  qualification and retry, and reopening a saved profile. [Version 2.2.4 test record](docs/functional-parity.md#224).
 
 The original race program, its decompilation and the analysis behind the recompiler are documented in the
 [original-source archive](original-source/README.md). A public clone includes the split Dutch race data and

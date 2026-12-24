@@ -332,7 +332,10 @@ function deleteAdventureProfile(){
 }
 function showHighscores(){
   if(page!=='highscores')highscoreCountry=0;
-  page='highscores';const country=highscoreCountry,text={lblCountryName:NATIVE_ADVENTURE_COUNTRIES[country].toUpperCase()},images={};
+  // The caption's table differs per disc: the Dutch menu (0x476cd8) shows the mesh names 0x47bc80 (NEDERLAND, ENGELAND),
+  // the German one (0x47719c) its display names 0x47bc98 (Niederlande, Grossbritannien).
+  page='highscores';const country=highscoreCountry,images={},
+    text={lblCountryName:edition().id==='de'?countries[country]:NATIVE_ADVENTURE_COUNTRIES[country].toUpperCase()};
   const lang=configs['ini/shellang.ini'][edition().lang],art=configs['ini/shellimg.dat'].highscorepics;
   const available=Object.values(configs['game.ini'].available_characters).filter(value=>value.includes(',')).map(value=>value.split(',')[0].toLowerCase());
   for(let i=1;i<=5;i++){

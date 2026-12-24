@@ -78,6 +78,7 @@ const CHECKS = [
   { name: 'hud-touch-boxes', group: 'browser', min: 10, js: true, args: ['tools/checks/hud-touch-boxes.mjs'] },
   { name: 'check-menu', group: 'browser', min: 10, args: ['tools/checks/menu/check-menu.mjs'] },
   { name: 'check-menu-real', group: 'browser', min: 10, env: { REAL_RUNNER: '1' }, args: ['tools/checks/menu/check-menu.mjs', DEV, join(LOGS, 'menu-real')] },
+  { name: 'check-highscore-names', group: 'browser', min: 5, args: ['tools/checks/menu/check-highscore-names.mjs'] },
   { name: 'check-menu-race', group: 'browser', min: 15, args: ['tools/check-menu-race.mjs'] },
   { name: 'check-gear', group: 'browser', min: 10, args: ['tools/check-gear.mjs'] },
   // its own servers (4194, 4195): a limit of 30 requests per 5 s, then a German baseline through the shared files

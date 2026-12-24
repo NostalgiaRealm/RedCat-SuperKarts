@@ -101,10 +101,10 @@ that its packaged site has the Linux build's `gameTreeSha256` (one commit builds
 takes the commit's time). Steps for a release, after the Linux and Windows packages are built from the tagged commit:
 
 ```bash
-git tag v2.2.3 && git push origin v2.2.3
-gh release create v2.2.3 --draft --title 'RedCat SuperKarts 2.2.3' --notes-file NOTES.md   # the release notes
-gh workflow run macos-release.yml -f tag=v2.2.3 \
-  -f game_tree_sha256=$(node -p "require('./release/2.2.3/integrity-linux-x64.json').gameTreeSha256")
+git tag v2.2.4 && git push origin v2.2.4
+gh release create v2.2.4 --draft --title 'RedCat SuperKarts 2.2.4' --notes-file NOTES.md   # the release notes
+gh workflow run macos-release.yml -f tag=v2.2.4 \
+  -f game_tree_sha256=$(node -p "require('./release/2.2.4/integrity-linux-x64.json').gameTreeSha256")
 gh run watch                    # the two jobs upload the DMGs, ZIPs and integrity-darwin-*.json to the draft
 ```
 
@@ -113,7 +113,7 @@ workflow on the repository's default branch. On a Mac of your own: the steps of 
 then `npm run dist:mac` (both architectures; ad-hoc signed, so macOS asks to confirm the first start: right-click,
 Open).
 
-During release verification, each hosted macOS job also starts its packaged executable with a disposable profile, checks the Brutus artwork on the chooser and visits both localized menus. The workflow logs record the architecture and outcome.
+Both architectures are built on a hosted Intel Mac (Apple Silicon runners were out of capacity for 2.2.3). The Intel job also starts its packaged executable with a disposable profile, checks the Brutus artwork on the chooser and visits both localized menus; a separate job does the same with the released arm64 ZIP when an Apple Silicon runner is free. The workflow logs record the architecture and outcome.
 
 ## From a clone of the release tag
 
@@ -123,7 +123,7 @@ menu's assets (`public/assets/`, `public/assets-de/`), the original race files (
 file and the packaging configuration. No CD, no account, no signing key. Node.js 24 (with npm), git, about 2 GB free.
 
 ```bash
-git clone --branch v2.2.3 --depth 1 https://github.com/NostalgiaRealm/RedCat-SuperKarts.git
+git clone --branch v2.2.4 --depth 1 https://github.com/NostalgiaRealm/RedCat-SuperKarts.git
 cd RedCat-SuperKarts
 npm ci                          # dependencies; restores game-data/ and checks every file by SHA-256
 npm run package                 # dist/site: the whole browser build (both languages)

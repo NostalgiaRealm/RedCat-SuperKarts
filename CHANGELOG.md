@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.2.4 — 2026-12-24
+
+- **German country names in Punktestand:** the German edition showed the Dutch names (NEDERLAND, ENGELAND) under the flags. It now shows Niederlande, Deutschland, Grossbritannien, Frankreich, Spanien and Italien, as the German original does. The Dutch edition is unchanged. Reported by a player. [Release notes](docs/releases/2.2.4.md).
+
 ## 2.2.3 — 2026-12-23
 
 - The Dutch and German edition chooser now opens on a starting grid made from SuperKarts artwork. Click or tap a kart, press Enter with a kart focused, or select it with the controller. The game remembers your choice.
