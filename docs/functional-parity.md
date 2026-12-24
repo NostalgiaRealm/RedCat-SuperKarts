@@ -18,7 +18,24 @@ listed in [intentional-differences.md](intentional-differences.md); this page li
 
 Still different: on Windows the menu stays visible behind these windows; the port shows them on its plain background.
 
-Tested on the packaged build `ee1f5119433b` (2026-12-24): six windows in both editions at 1920x1080, 1024x768, 700x640, 844x390 and 390x844, with every message of the menu in the quit window, in Playwright Chromium, Firefox and WebKit ([30 of 30](../evidence/prompt-boxes/result.json)); the menu check (15 of 15) and 68 unit tests. The race's own quit screen is a full-screen picture drawn by the original code and was right. No desktop packages or Android device were tried with this change.
+Tested on the packaged build `ee1f5119433b` (2026-12-24): six windows in both editions at 1920x1080, 1024x768, 700x640, 844x390 and 390x844, with every message of the menu in the quit window, in Playwright Chromium, Firefox and WebKit ([30 of 30](../evidence/prompt-boxes/result.json)); the menu check (15 of 15) and 68 unit tests. The race's own quit screen is a full-screen picture drawn by the original code and was right. The release round below repeats this on the released build.
+
+Release round for revision `8d084f30a93e`, tag `v2.2.5` (`ed7b9d8f`), 2026-12-24. Fresh GitHub and GitLab clones reproduced all 1,500 browser files byte for byte. [Build comparison](../evidence/releases/2.2.5/public-builds.json).
+
+| Check | Result |
+|---|---|
+| Small menu windows | 30 of 30 on the packaged site and 30 of 30 on the live site: both editions, five screen sizes, Chromium, Firefox and WebKit. [Packaged](../evidence/releases/2.2.5/qa/prompt-boxes-packaged.txt), [live](../evidence/releases/2.2.5/qa/prompt-boxes-live.txt) |
+| Stalled picture | Two 5 s stops of Chromium's GPU process in one race, 8 of 8. [Result](../evidence/releases/2.2.5/qa/render-stall.json) |
+| Shared layers | 68 unit tests, 400 headless ticks, cogwheel, audio, package check, German country names |
+| Chooser and smoke (six circuits, German race) | Chromium, Firefox and WebKit; page drawing in Chromium for one circuit. [Results](../evidence/releases/2.2.5/qa/) |
+| Representative event | First Dutch Adventure event: three failed qualifications, the fourth race driven to the finish line and qualified in 2nd place, then relaunch. [Result](../evidence/releases/2.2.5/qa/representative.json) |
+| Android | Race, touch and rotation in Chrome on an emulator; the small menu windows were not looked at there. [Result](../evidence/releases/2.2.5/qa/android-race.json) |
+| Request limits and own server | 429 (Dutch) and 503 (German); a separate nginx. [Result](../evidence/releases/2.2.5/selfhost.json) |
+| Memory | Six races in a row, 130 MiB or more of heap left. [Result](../evidence/releases/2.2.5/qa/memory.json) |
+| Desktop | Linux AppImage 16 of 16, tarball offline; Windows installer and ZIP raced, closed and reopened under Wine. macOS: the Intel app started on a hosted Mac; the Apple Silicon app was built and its contents checked, but not started (no hosted runner was free) |
+| Upgrade 2.2.4 → 2.2.5 | Staged and live: returning player, open tab and clean profile, no whole archive downloaded. [Staged](../evidence/upgrade/staging-2.2.5/summary.json), [live](../evidence/upgrade/live-2.2.5/summary.json) |
+
+The representative event's first run found R1. The audio check failed once while other programs used all processor cores: the race was silent as it should be, but the check looked 1.5 s after the focus loss, before the pause had been reported. It passed unchanged on the calmer machine.
 
 ## 2.2.4
 
