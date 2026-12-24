@@ -17,6 +17,22 @@ Not a defect: the country menus of the German edition start with the Netherlands
 country index 0 is the Netherlands and its left arrow is off there, and the Adventure forms put the Dutch flag first.
 Only its Adventure campaign starts in Germany (`DU shellimg.dat`), which the port follows.
 
+Release round for revision `a6c4da4227a5`, tag `v2.2.4` (`3d6263ca`), 2026-12-24. Fresh GitHub and GitLab clones reproduced all 1,500 browser files byte for byte. [Build comparison](../evidence/releases/2.2.4/public-builds.json).
+
+| Check | Result |
+|---|---|
+| Country names on the packaged and the live site | All six countries in both editions, landscape and portrait, Chromium. [Live result](../evidence/releases/2.2.4/qa/live-highscore-names.json) |
+| Shared layers | 68 unit tests, 400 headless ticks, cogwheel, audio, package check |
+| Chooser and smoke (six circuits, German race) | Chromium, Firefox and WebKit; page drawing in Chromium for one circuit. [Results](../evidence/releases/2.2.4/qa/) |
+| Representative event | First Dutch Adventure event with a failed qualification, retry and relaunch. [Result](../evidence/releases/2.2.4/qa/representative.json) |
+| Android | Race, touch and rotation in Chrome on an emulator. The separate compact-screen chooser check of 2.2.3 was not repeated. [Result](../evidence/releases/2.2.4/qa/android-race.json) |
+| Request limits and own server | 429 and 503 at 30 requests per 5 s; 50 of 50 checks on a separate nginx. [Result](../evidence/releases/2.2.4/selfhost.json) |
+| Memory | Six races in a row, 130 MiB or more of heap left. [Result](../evidence/releases/2.2.4/qa/memory.json) |
+| Desktop | Linux AppImage 16 of 16, tarball offline; Windows installer and ZIP raced, closed and reopened under Wine. macOS: the Intel app started on a hosted Mac; the Apple Silicon app was built and its contents checked, but not started (no hosted runner was free) |
+| Upgrade 2.2.3 → 2.2.4 | Staged and live: returning player, open tab and clean profile, no whole archive downloaded. In the first staged run the race after the validator change came entirely from the browser cache, so that step was repeated with a partly cached profile. [Staged](../evidence/upgrade/staging-2.2.4/summary.json), [live](../evidence/upgrade/live-2.2.4/summary.json) |
+
+The first rounds of the audio, Chromium smoke and upgrade checks ran beside a 3D render that used all processor cores and hit their time limits. Each passed when repeated on the idle machine.
+
 ## 2.2.3
 
 The public release packages the corrected starting grid shown below. The previous published version, 2.2.1, used a two-step language selector. The missing ears only affected an intermediate development build. [Release notes](releases/2.2.3.md).

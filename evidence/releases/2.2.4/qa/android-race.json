@@ -1,0 +1,196 @@
+{
+ "android": "15",
+ "model": "sdk_gphone64_x86_64",
+ "abi": "x86_64",
+ "cores": "2",
+ "checks": [
+  {
+   "name": "slow phone: cold start to a playable race",
+   "ok": true,
+   "cpu": 4,
+   "net": {
+    "offline": false,
+    "latency": 60,
+    "downloadThroughput": 1125000,
+    "uploadThroughput": 375000
+   },
+   "serverDelayMs": 20,
+   "marks": {
+    "chooser": 1318,
+    "intro": 3925,
+    "menu": 6523,
+    "raceFromOk": 44659,
+    "race": 58241
+   },
+   "requests": {
+    "menu": 42,
+    "race": 221
+   },
+   "mb": 55.5,
+   "passesPer10s": 398,
+   "heap": {
+    "top": 35902240,
+    "inUse": 28615072,
+    "pages": 3145728,
+    "room": 137112800
+   },
+   "workers": [
+    {
+     "autoAttach": "cdpSession.send: Protocol error (Target.setAutoAttach): Only flatten protocol is supported with browser level auto-attach"
+    }
+   ]
+  },
+  {
+   "name": "slow phone: the game keeps at least 30 of its 40 passes a second, the heap keeps 64 MB of room",
+   "ok": true,
+   "passesPer10s": 398,
+   "roomMB": 131
+  },
+  {
+   "name": "portrait: touch controls on, none overlapping",
+   "ok": true,
+   "view": [
+    412,
+    811,
+    2.625
+   ],
+   "size": [
+    713,
+    1403
+   ],
+   "clashes": [],
+   "controls": {
+    "touch-wheel": [
+     16,
+     610,
+     185,
+     185
+    ],
+    "touch-brake": [
+     314,
+     695,
+     82,
+     100
+    ],
+    "touch-bonus": [
+     314,
+     584,
+     82,
+     100
+    ],
+    "touch-stop": [
+     147,
+     530,
+     119,
+     43
+    ],
+    "race-settings": [
+     188,
+     6,
+     36,
+     43
+    ]
+   }
+  },
+  {
+   "name": "portrait: the touch wheel drives",
+   "ok": true,
+   "kmh": 199
+  },
+  {
+   "name": "rotated to landscape during play: view and drawing size follow, none overlapping",
+   "ok": true,
+   "view": [
+    915,
+    308,
+    2.625
+   ],
+   "size": [
+    1724,
+    580
+   ],
+   "clashes": []
+  },
+  {
+   "name": "landscape: the touch wheel drives",
+   "ok": true,
+   "kmh": 54
+  },
+  {
+   "name": "a tap on the cogwheel opens the settings (the cogwheel is what lies under the finger)",
+   "ok": true,
+   "aligned": true
+  },
+  {
+   "name": "a tap on OK closes them",
+   "ok": true,
+   "aligned": true
+  },
+  {
+   "name": "F9 hides the cogwheel",
+   "ok": true
+  },
+  {
+   "name": "three fingers open the settings, and the cogwheel is back after OK",
+   "ok": true,
+   "open": true,
+   "gear": true
+  },
+  {
+   "name": "back upright during play, none overlapping, drives",
+   "ok": true,
+   "view": [
+    412,
+    811,
+    2.625
+   ],
+   "size": [
+    713,
+    1403
+   ],
+   "clashes": []
+  },
+  {
+   "name": "no page errors",
+   "ok": true,
+   "errors": []
+  }
+ ],
+ "errors": [],
+ "chrome": "124.0.6367.219",
+ "slow": {
+  "cpu": 4,
+  "net": {
+   "offline": false,
+   "latency": 60,
+   "downloadThroughput": 1125000,
+   "uploadThroughput": 375000
+  },
+  "serverDelayMs": 20,
+  "marks": {
+   "chooser": 1318,
+   "intro": 3925,
+   "menu": 6523,
+   "raceFromOk": 44659,
+   "race": 58241
+  },
+  "requests": {
+   "menu": 42,
+   "race": 221
+  },
+  "mb": 55.5,
+  "passesPer10s": 398,
+  "heap": {
+   "top": 35902240,
+   "inUse": 28615072,
+   "pages": 3145728,
+   "room": 137112800
+  },
+  "workers": [
+   {
+    "autoAttach": "cdpSession.send: Protocol error (Target.setAutoAttach): Only flatten protocol is supported with browser level auto-attach"
+   }
+  ]
+ },
+ "failed": 0
+}

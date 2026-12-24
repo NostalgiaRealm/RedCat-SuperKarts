@@ -1,0 +1,726 @@
+{
+ "site": "/home/rick/Documents/Rebuilds/RedCat Superkarts Recomp/dist/site",
+ "copy": "/tmp/rcsk-selfhost-uk0y2C/www/superkarts",
+ "nginx": "nginx version: nginx/1.22.1",
+ "build": {
+  "version": "2.2.4",
+  "revision": "a6c4da4227a5"
+ },
+ "checks": [
+  {
+   "name": "nginx -t takes docs/nginx-selfhost.conf",
+   "ok": true,
+   "detail": "nginx: configuration file /tmp/rcsk-selfhost-uk0y2C/nginx.conf test is successful"
+  },
+  {
+   "name": "/superkarts redirects to /superkarts/",
+   "ok": true,
+   "detail": "301 http://127.0.0.1:8196/superkarts/"
+  },
+  {
+   "name": "the page: isolation headers, no-cache",
+   "ok": true,
+   "detail": "200 COOP same-origin COEP require-corp no-cache"
+  },
+  {
+   "name": "the game module: application/wasm, kept for good",
+   "ok": true,
+   "detail": "application/wasm; public, max-age=31536000, immutable"
+  },
+  {
+   "name": "its .gz copy to a client that takes gzip",
+   "ok": true,
+   "detail": "gzip, 4020838 bytes"
+  },
+  {
+   "name": "MIME types: JSON, JavaScript, WAV and MP4 (by ranges)",
+   "ok": true,
+   "detail": "{\"app/a6c4da4227a5/game/files.json\":\"application/json\",\"app/a6c4da4227a5/source/main.js\":\"application/javascript\",\"assets/manifest.json\":\"application/json\",\"assets/audio/db_bru01.wav\":\"audio/wav 206\",\"assets/media/brwin.mp4\":\"video/mp4 206\"}"
+  },
+  {
+   "name": "assets/: kept a day",
+   "ok": true,
+   "detail": "public, max-age=86400"
+  },
+  {
+   "name": "data/rcs.img by a byte range: 206, exact bytes, not packed, kept for good",
+   "ok": true,
+   "detail": "206 bytes 1000000-1065535/180416854 identity 65536 bytes"
+  },
+  {
+   "name": "data-de/rcs.img.delta by a byte range: 206, exact bytes, not packed, kept for good",
+   "ok": true,
+   "detail": "206 bytes 20000000-20016383/61685932 identity 16384 bytes"
+  },
+  {
+   "name": "app/a6c4da4227a5/source/main.js (identity): exact nonzero range",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "app/a6c4da4227a5/source/main.js (identity): 416 cache and body",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "app/a6c4da4227a5/source/main.js (identity): 404 cache and body",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "app/a6c4da4227a5/source/main.js (gzip): exact nonzero range",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "app/a6c4da4227a5/source/main.js (gzip): 416 cache and body",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "app/a6c4da4227a5/source/main.js (gzip): 404 cache and body",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "assets/manifest.json (identity): exact nonzero range",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "assets/manifest.json (identity): 416 cache and body",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "assets/manifest.json (identity): 404 cache and body",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "assets/manifest.json (gzip): exact nonzero range",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "assets/manifest.json (gzip): 416 cache and body",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "assets/manifest.json (gzip): 404 cache and body",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "data/rcs.img (identity): exact nonzero range",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "data/rcs.img (identity): 416 cache and body",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "data/rcs.img (identity): 404 cache and body",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "data/rcs.img (gzip): exact nonzero range",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "data/rcs.img (gzip): 416 cache and body",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "data/rcs.img (gzip): 404 cache and body",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "assets-de/media/intro.mp4 (identity): exact nonzero range",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "assets-de/media/intro.mp4 (identity): 416 cache and body",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "assets-de/media/intro.mp4 (identity): 404 cache and body",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "assets-de/media/intro.mp4 (gzip): exact nonzero range",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "assets-de/media/intro.mp4 (gzip): 416 cache and body",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "assets-de/media/intro.mp4 (gzip): 404 cache and body",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "data-de/rcs.img.delta (identity): exact nonzero range",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "data-de/rcs.img.delta (identity): 416 cache and body",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "data-de/rcs.img.delta (identity): 404 cache and body",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "data-de/rcs.img.delta (gzip): exact nonzero range",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "data-de/rcs.img.delta (gzip): 416 cache and body",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "data-de/rcs.img.delta (gzip): 404 cache and body",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "build.json (identity): exact nonzero range",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "build.json (identity): 416 cache and body",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "build.json (identity): 404 cache and body",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "build.json (gzip): exact nonzero range",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "build.json (gzip): 416 cache and body",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "build.json (gzip): 404 cache and body",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "a dotfile: 404",
+   "ok": true,
+   "detail": "404"
+  },
+  {
+   "name": "a fresh browser through this nginx (nl): 13 checks",
+   "ok": true,
+   "detail": "{\"requests\":188,\"refused\":0,\"archive\":53,\"peak\":149}"
+  },
+  {
+   "name": "a fresh browser through this nginx (de): 13 checks",
+   "ok": true,
+   "detail": "{\"requests\":209,\"refused\":0,\"archive\":72,\"peak\":169}"
+  },
+  {
+   "name": "a fresh browser through this nginx (nl-limit-30): 13 checks",
+   "ok": true,
+   "detail": "{\"requests\":289,\"refused\":105,\"archive\":78,\"peak\":30}"
+  },
+  {
+   "name": "nginx's log: the archives were read from this copy as 206 ranges, never whole; German files from data-de/",
+   "ok": true,
+   "detail": "873 requests, 317 archive ranges, 0 whole archives, 35 from data-de/"
+  }
+ ],
+ "runs": {
+  "nl": {
+   "limit": 0,
+   "windowMs": 5000,
+   "status": 429,
+   "retryAfter": 0,
+   "blackout": 0,
+   "site": null,
+   "upstream": "127.0.0.1:8196/superkarts/",
+   "lang": "nl",
+   "phases": {
+    "menu": {
+     "requests": 39,
+     "refused": 0,
+     "archive": 0,
+     "peak": 39
+    },
+    "coldStart": {
+     "requests": 188,
+     "refused": 0,
+     "archive": 53,
+     "peak": 149
+    },
+    "afterRace": {
+     "requests": 206,
+     "refused": 0,
+     "archive": 53,
+     "peak": 149
+    },
+    "reopen": {
+     "requests": 208,
+     "refused": 0,
+     "archive": 53,
+     "peak": 149
+    },
+    "levelChange": {
+     "requests": 246,
+     "refused": 0,
+     "archive": 75,
+     "peak": 149
+    }
+   },
+   "checks": [
+    {
+     "name": "the main menu shows",
+     "ok": true,
+     "detail": "after 1.4 s"
+    },
+    {
+     "name": "every picture of the main menu loaded",
+     "ok": true,
+     "detail": "3 pictures"
+    },
+    {
+     "name": "the race starts and reaches racing (playable input)",
+     "ok": true,
+     "detail": "16.1 s from the first request"
+    },
+    {
+     "name": "the visible touch controls have decoded artwork",
+     "ok": true,
+     "detail": "[{\"src\":\"assets/touch/steering-wheel.svg\",\"visible\":true,\"width\":256},{\"src\":\"assets/touch/brake-pedal.svg\",\"visible\":true,\"width\":91},{\"src\":\"assets/touch/bonus.png\",\"visible\":true,\"width\":320}]"
+    },
+    {
+     "name": "the kart drives",
+     "ok": true,
+     "detail": "133 km/h"
+    },
+    {
+     "name": "the race sounds (engine and music on the output)",
+     "ok": true,
+     "detail": "context running, rms 0.1420, music rclemu00.dat playing"
+    },
+    {
+     "name": "the race acknowledges the finish command",
+     "ok": true,
+     "detail": "{\"page\":\"driving\",\"phase\":{\"waiting\":false,\"pauseKind\":0,\"phase\":3,\"flying\":false,\"focus\":false},\"active\":true,\"cheats\":true,\"held\":false,\"focus\":\"\"}"
+    },
+    {
+     "name": "the finished race is saved",
+     "ok": true,
+     "detail": "{\"PLAYER\":{\"finished\":1,\"damage\":0,\"tracktime\":0,\"position\":4,\"EUROSTARS\":0,\"FASTEST_LAP\":0},\"RACERS\":{\"0\":\"4,2,5690\",\"1\":\"1,0,5689\",\"2\":\"2,1,5689\",\"3\":\"3,3,5695\",\"4\":\"0,4,0\"},\"BEST TIMES\":{\"LAP_RECORD_E0\":268435455,\"RACE_RECORD_E0\":268435455,\"TIME_CHECK_COUNT_E0\":0}}"
+    },
+    {
+     "name": "the kept game files are the release's, byte for byte",
+     "ok": true,
+     "detail": "100 runs, 0 wrong "
+    },
+    {
+     "name": "opened again: the menu, the saved race and the settings are kept",
+     "ok": true,
+     "detail": "menu true, language \"nl\""
+    },
+    {
+     "name": "the next race (Duitsland: new files) starts too",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no errors on the page",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "every request went to the server under test",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "requestsOutside": [],
+   "touchControls": [
+    {
+     "src": "assets/touch/steering-wheel.svg",
+     "visible": true,
+     "width": 256
+    },
+    {
+     "src": "assets/touch/brake-pedal.svg",
+     "visible": true,
+     "width": 91
+    },
+    {
+     "src": "assets/touch/bonus.png",
+     "visible": true,
+     "width": 320
+    }
+   ],
+   "waits1": {
+    "waits": 0,
+    "waitBytes": 0,
+    "waitMs": 0,
+    "lastWaits": [],
+    "requests": 100,
+    "bytes": 30810042,
+    "keptMb": 29.4
+   },
+   "waits2": {
+    "waits": 14,
+    "waitBytes": 1769472,
+    "waitMs": 26,
+    "lastWaits": [
+     "rcs.img@174637056+131072",
+     "rcs.img@174768128+131072",
+     "rcs.img@174899200+131072",
+     "rcs.img@175030272+131072",
+     "rcs.img@175161344+131072",
+     "rcs.img@175292416+131072",
+     "rcs.img@175423488+65536",
+     "rcs.img@49692672+131072"
+    ],
+    "requests": 119,
+    "bytes": 33151302,
+    "keptMb": 31.6
+   },
+   "errors": [],
+   "ok": true
+  },
+  "de": {
+   "limit": 0,
+   "windowMs": 5000,
+   "status": 429,
+   "retryAfter": 0,
+   "blackout": 0,
+   "site": null,
+   "upstream": "127.0.0.1:8196/superkarts/",
+   "lang": "de",
+   "phases": {
+    "menu": {
+     "requests": 40,
+     "refused": 0,
+     "archive": 0,
+     "peak": 40
+    },
+    "coldStart": {
+     "requests": 209,
+     "refused": 0,
+     "archive": 72,
+     "peak": 169
+    },
+    "afterRace": {
+     "requests": 227,
+     "refused": 0,
+     "archive": 72,
+     "peak": 169
+    },
+    "reopen": {
+     "requests": 229,
+     "refused": 0,
+     "archive": 72,
+     "peak": 169
+    },
+    "levelChange": {
+     "requests": 287,
+     "refused": 0,
+     "archive": 114,
+     "peak": 169
+    }
+   },
+   "checks": [
+    {
+     "name": "the main menu shows",
+     "ok": true,
+     "detail": "after 1.4 s"
+    },
+    {
+     "name": "every picture of the main menu loaded",
+     "ok": true,
+     "detail": "3 pictures"
+    },
+    {
+     "name": "the race starts and reaches racing (playable input)",
+     "ok": true,
+     "detail": "16.7 s from the first request"
+    },
+    {
+     "name": "the visible touch controls have decoded artwork",
+     "ok": true,
+     "detail": "[{\"src\":\"assets/touch/steering-wheel.svg\",\"visible\":true,\"width\":256},{\"src\":\"assets/touch/brake-pedal.svg\",\"visible\":true,\"width\":91},{\"src\":\"assets/touch/bonus.png\",\"visible\":true,\"width\":320}]"
+    },
+    {
+     "name": "the kart drives",
+     "ok": true,
+     "detail": "131 km/h"
+    },
+    {
+     "name": "the race sounds (engine and music on the output)",
+     "ok": true,
+     "detail": "context running, rms 0.1204, music rclemu00.dat playing"
+    },
+    {
+     "name": "the race acknowledges the finish command",
+     "ok": true,
+     "detail": "{\"page\":\"driving\",\"phase\":{\"waiting\":false,\"pauseKind\":0,\"phase\":3,\"flying\":false,\"focus\":false},\"active\":true,\"cheats\":true,\"held\":false,\"focus\":\"\"}"
+    },
+    {
+     "name": "the finished race is saved",
+     "ok": true,
+     "detail": "{\"PLAYER\":{\"finished\":1,\"damage\":0,\"tracktime\":0,\"position\":4,\"EUROSTARS\":0,\"FASTEST_LAP\":0},\"RACERS\":{\"0\":\"4,3,5742\",\"1\":\"1,0,5730\",\"2\":\"2,2,5736\",\"3\":\"3,1,5730\",\"4\":\"0,4,0\"},\"BEST TIMES\":{\"LAP_RECORD_E0\":268435455,\"RACE_RECORD_E0\":268435455,\"TIME_CHECK_COUNT_E0\":0}}"
+    },
+    {
+     "name": "the kept game files are the release's, byte for byte",
+     "ok": true,
+     "detail": "102 runs, 0 wrong "
+    },
+    {
+     "name": "opened again: the menu, the saved race and the settings are kept",
+     "ok": true,
+     "detail": "menu true, language \"de\""
+    },
+    {
+     "name": "the next race (Duitsland: new files) starts too",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no errors on the page",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "every request went to the server under test",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "requestsOutside": [],
+   "touchControls": [
+    {
+     "src": "assets/touch/steering-wheel.svg",
+     "visible": true,
+     "width": 256
+    },
+    {
+     "src": "assets/touch/brake-pedal.svg",
+     "visible": true,
+     "width": 91
+    },
+    {
+     "src": "assets/touch/bonus.png",
+     "visible": true,
+     "width": 320
+    }
+   ],
+   "waits1": {
+    "waits": 0,
+    "waitBytes": 0,
+    "waitMs": 0,
+    "lastWaits": [],
+    "requests": 121,
+    "bytes": 29595976,
+    "keptMb": 28.2
+   },
+   "waits2": {
+    "waits": 16,
+    "waitBytes": 1916928,
+    "waitMs": 35,
+    "lastWaits": [
+     "rcs.img@146898944+131072",
+     "rcs.img@147030016+131072",
+     "rcs.img@147161088+131072",
+     "rcs.img@147292160+131072",
+     "rcs.img@147423232+131072",
+     "rcs.img@147554304+131072",
+     "rcs.img@147685376+65536",
+     "rcs.img@45662208+131072"
+    ],
+    "requests": 151,
+    "bytes": 32199380,
+    "keptMb": 30.7
+   },
+   "errors": [],
+   "ok": true
+  },
+  "nl-limit-30": {
+   "limit": 30,
+   "windowMs": 5000,
+   "status": 429,
+   "retryAfter": 0,
+   "blackout": 0,
+   "site": null,
+   "upstream": "127.0.0.1:8196/superkarts/",
+   "lang": "nl",
+   "phases": {
+    "menu": {
+     "requests": 56,
+     "refused": 22,
+     "archive": 0,
+     "peak": 30
+    },
+    "coldStart": {
+     "requests": 289,
+     "refused": 105,
+     "archive": 78,
+     "peak": 30
+    },
+    "afterRace": {
+     "requests": 309,
+     "refused": 105,
+     "archive": 78,
+     "peak": 30
+    },
+    "levelChange": {
+     "requests": 360,
+     "refused": 117,
+     "archive": 112,
+     "peak": 30
+    }
+   },
+   "checks": [
+    {
+     "name": "the main menu shows",
+     "ok": true,
+     "detail": "after 1.4 s"
+    },
+    {
+     "name": "every picture of the main menu loaded",
+     "ok": true,
+     "detail": "3 pictures"
+    },
+    {
+     "name": "the race starts and reaches racing (playable input)",
+     "ok": true,
+     "detail": "44.1 s from the first request"
+    },
+    {
+     "name": "the limit refused requests",
+     "ok": true,
+     "detail": "105 of 289 refused"
+    },
+    {
+     "name": "the visible touch controls have decoded artwork",
+     "ok": true,
+     "detail": "[{\"src\":\"blob:http://127.0.0.1:8197/4797cc0c-3add-418a-af83-72d6f9587174\",\"visible\":true,\"width\":256},{\"src\":\"blob:http://127.0.0.1:8197/7792f690-19c4-469e-b211-4be6c9cc7650\",\"visible\":true,\"width\":91},{\"src\":\"blob:http://127.0.0.1:8197/983fc715-1d7c-47ea-8de3-973fcd71bf1c\",\"visible\":true,\"width\":320}]"
+    },
+    {
+     "name": "the kart drives",
+     "ok": true,
+     "detail": "136 km/h"
+    },
+    {
+     "name": "the race sounds (engine and music on the output)",
+     "ok": true,
+     "detail": "context running, rms 0.1436, music rclemu00.dat playing"
+    },
+    {
+     "name": "the race acknowledges the finish command",
+     "ok": true,
+     "detail": "{\"page\":\"driving\",\"phase\":{\"waiting\":false,\"pauseKind\":0,\"phase\":3,\"flying\":false,\"focus\":false},\"active\":true,\"cheats\":true,\"held\":false,\"focus\":\"\"}"
+    },
+    {
+     "name": "the finished race is saved",
+     "ok": true,
+     "detail": "{\"PLAYER\":{\"finished\":1,\"damage\":0,\"tracktime\":0,\"position\":4,\"EUROSTARS\":0,\"FASTEST_LAP\":0},\"RACERS\":{\"0\":\"4,2,5634\",\"1\":\"1,0,5627\",\"2\":\"2,1,5633\",\"3\":\"3,3,5639\",\"4\":\"0,4,0\"},\"BEST TIMES\":{\"LAP_RECORD_E0\":268435455,\"RACE_RECORD_E0\":268435455,\"TIME_CHECK_COUNT_E0\":0}}"
+    },
+    {
+     "name": "the kept game files are the release's, byte for byte",
+     "ok": true,
+     "detail": "100 runs, 0 wrong "
+    },
+    {
+     "name": "the next race (Duitsland: new files) starts too",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "no errors on the page",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "name": "every request went to the server under test",
+     "ok": true,
+     "detail": ""
+    }
+   ],
+   "requestsOutside": [],
+   "touchControls": [
+    {
+     "src": "blob:http://127.0.0.1:8197/4797cc0c-3add-418a-af83-72d6f9587174",
+     "visible": true,
+     "width": 256
+    },
+    {
+     "src": "blob:http://127.0.0.1:8197/7792f690-19c4-469e-b211-4be6c9cc7650",
+     "visible": true,
+     "width": 91
+    },
+    {
+     "src": "blob:http://127.0.0.1:8197/983fc715-1d7c-47ea-8de3-973fcd71bf1c",
+     "visible": true,
+     "width": 320
+    }
+   ],
+   "waits1": {
+    "waits": 0,
+    "waitBytes": 0,
+    "waitMs": 0,
+    "lastWaits": [],
+    "requests": 100,
+    "bytes": 30810042,
+    "keptMb": 29.4
+   },
+   "waits2": {
+    "waits": 14,
+    "waitBytes": 1769472,
+    "waitMs": 25,
+    "lastWaits": [
+     "rcs.img@174637056+131072",
+     "rcs.img@174768128+131072",
+     "rcs.img@174899200+131072",
+     "rcs.img@175030272+131072",
+     "rcs.img@175161344+131072",
+     "rcs.img@175292416+131072",
+     "rcs.img@175423488+65536",
+     "rcs.img@49692672+131072"
+    ],
+    "requests": 143,
+    "bytes": 41251110,
+    "keptMb": 39.3
+   },
+   "errors": [],
+   "ok": true
+  }
+ },
+ "ok": true
+}
