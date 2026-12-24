@@ -71,7 +71,8 @@ report apart (default `evidence/desktop/`).
 The Windows packages are checked under Wine, each in a fresh prefix on a virtual display (the shared rule
 `wine-startup.md`): `tools/wine/check-wine.sh release/<version> OUT_DIR` installs the NSIS installer silently, unpacks
 the zip, takes desktop screenshots of a cold start and a restart before any input, plays a QuickRace with keys and
-sound over the DevTools port and checks the saves after a relaunch. Under Wine only, the shell switches ANGLE to
+sound over the DevTools port and checks the saves after a relaunch. The prefixes keep their shortcuts, menu
+entries and file types to themselves, and the script fails if any reach the tester's own desktop. Under Wine only, the shell switches ANGLE to
 Vulkan (Chromium's D3D11 path gives no WebGL there) and `desktop/installer.nsh` replaces the installer's PowerShell
 running-app check, which Wine's stub always answers with "running" ([functional-parity.md](functional-parity.md)
 W3, W4). Inside a distrobox whose `wine` runs the host's, the script passes the prefix through `distrobox-host-exec`.

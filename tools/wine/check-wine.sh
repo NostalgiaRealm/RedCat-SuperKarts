@@ -21,7 +21,9 @@ sleep 2
 # display given explicitly (the X socket in /tmp/.X11-unix is shared)
 host=()
 if command -v distrobox-host-exec >/dev/null && grep -qs distrobox-host-exec "$(command -v wine)"; then host=(distrobox-host-exec); fi
-W() { local pfx=$1; shift; "${host[@]}" env DISPLAY=$disp WINEPREFIX="$pfx" WINEDEBUG=-all PATH=/usr/local/bin:/usr/bin:/bin "$@"; }
+# winemenubuilder off: it writes a prefix's file types and Start menu into the tester's own ~/.local/share and
+# ~/.config/menus (up to 2.2.5 .chm, .hlp, .msp, .reg, .vbs and .crt then opened in a test prefix)
+W() { local pfx=$1; shift; "${host[@]}" env DISPLAY=$disp WINEPREFIX="$pfx" WINEDEBUG=-all WINEDLLOVERRIDES='winemenubuilder.exe=d' PATH=/usr/local/bin:/usr/bin:/bin "$@"; }
 log() { echo "$*" | tee -a "$out/wine.log"; }
 : > "$out/wine.log"
 log "wine: $(wine --version 2>/dev/null)  date: $(date -Iseconds)  display: Xvfb 1280x900x24"
@@ -58,9 +60,20 @@ cases() { # tag prefix exe
   play_case "$tag-verify" "$p" "$exe" verify; stop_prefix "$p"
 }
 
+# a fresh prefix whose Desktop, Documents and so on are its own folders: Wine makes them links to the tester's real ones,
+# and the installer's desktop shortcut landed there
+new_prefix() {
+  W "$1" wine wineboot -i >/dev/null 2>&1 || true
+  W "$1" wineserver -w 2>/dev/null || true
+  local l
+  while IFS= read -r -d '' l; do rm -- "$l"; mkdir -- "$l"; done < <(find "$1/drive_c/users" -mindepth 2 -maxdepth 2 -type l -print0 2>/dev/null)
+}
+# files on the tester's own desktop, in the menus or among the file types that point into this run's folder
+leaks() { grep -rlF -- "$out/" "$HOME/Desktop" "${XDG_DATA_HOME:-$HOME/.local/share}/applications" "${XDG_CONFIG_HOME:-$HOME/.config}/menus" 2>/dev/null || true; }
+
 # the installer: run as a player would, silently (per user)
 p="$out/prefix-setup"; rm -rf "$p"
-W "$p" wine wineboot -i >/dev/null 2>&1 || true
+new_prefix "$p"
 t=$(date +%s); W "$p" wine "$setup" /S >"$out/setup.stdout" 2>&1 || true
 W "$p" wineserver -w 2>/dev/null || true
 log "installer (/S, per user) finished in $(( $(date +%s) - t )) s"
@@ -73,9 +86,12 @@ stop_prefix "$p"
 # the portable zip: unpacked into its own folder, a fresh prefix of its own
 z="$out/portable"; rm -rf "$z"; mkdir -p "$z"; (cd "$z" && unzip -q "$zip")
 p="$out/prefix-zip"; rm -rf "$p"
-W "$p" wine wineboot -i >/dev/null 2>&1 || true
+new_prefix "$p"
 exe=$(find "$z" -maxdepth 2 -iname 'redcat-superkarts.exe' | head -1)
 log "portable: ${exe:-NOT FOUND}"
 [ -n "$exe" ] && cases zip "$p" "$exe"
 stop_prefix "$p"
+left=$(leaks)
+if [ -n "$left" ]; then log "desktop: FAILED, the test wrote outside its prefixes:"; log "$left"; exit 1; fi
+log "desktop: nothing written outside the test's prefixes"
 log "done: screenshots in $out"
