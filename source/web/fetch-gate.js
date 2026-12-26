@@ -120,13 +120,31 @@ export async function fetchOk(url, options, { quiet = false, accept = null } = {
   }
 }
 
+/**
+ * A good answer ended early: part of the file is missing, though the browser may not say so. The same wait for everyone
+ * as after a refusal. cut: how many short answers this download had before. False when the waits are used up.
+ */
+export function waitForRest(cut, quiet = false) {
+  if (cut + 1 >= ROUNDS) return false;
+  const ms = waitTime(null, cut, MAX_WAIT_MS);
+  set(0, Math.max(resumeAt(), Date.now() + ms));
+  if (!quiet && busyNotice) busyNotice(ms);
+  return true;
+}
+
+/**
+ * The address for asking again after a short answer: a synchronous request cannot pass the cache in every browser
+ * (WebKit and Firefox may hand back the short body they kept), another address does. Servers ignore the addition.
+ */
+export const askAgain = (url) => `${url}${String(url).includes('?') ? '&' : '?'}retry=${Date.now().toString(36)}`;
+
 /** A synchronous GET (a worker). prepare(x) sets headers. Returns the XMLHttpRequest with status < 400; throws. */
 export function syncGet(url, prepare = () => {}) {
   for (let attempt = 0; ; attempt++) {
     // a pause the async downloads are waiting out holds this one too (the thread may block: a worker)
     for (let left = resumeAt() - Date.now(); left > 0; left = resumeAt() - Date.now()) blockFor(Math.min(left, SYNC_MAX_WAIT_MS));
     const x = new XMLHttpRequest();
-    x.open('GET', url, false);
+    x.open('GET', attempt ? askAgain(url) : url, false);
     prepare(x);
     let status = 0;
     try { x.send(); status = x.status; } catch { status = 0; }

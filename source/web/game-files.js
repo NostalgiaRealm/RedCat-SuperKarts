@@ -26,7 +26,7 @@
 // archive and of its own <name>.delta (the edition's bytes only) by the map's segments, so the page keeps and the game
 // reads the edition's original archive.
 import { Vfs } from '../host/vfs.js';
-import { fetchOk, syncGet } from './fetch-gate.js';
+import { askAgain, fetchOk, syncGet, waitForRest } from './fetch-gate.js';
 
 const PARALLEL = 6;
 const GAP = 4;                 // pages: runs closer than this are fetched in one request (64 KB of 16 KB pages)
@@ -58,9 +58,8 @@ async function readFile(url, range, refresh, size) {
 }
 
 function readSync(url, range, refresh) {
-  return syncGet(url, xhr => {
+  return syncGet(refresh ? askAgain(url) : url, xhr => {
     xhr.responseType = 'arraybuffer';
-    if (refresh) xhr.setRequestHeader('Cache-Control', 'no-cache');
     if (range) xhr.setRequestHeader('Range', `bytes=${range[0]}-${range[1] - 1}`);
   });
 }
@@ -78,6 +77,12 @@ export function answerProblem(f, range, status, contentRange, length) {
   }
   if (status === 200) return length === f.size ? null : `${f.name}: ${length} bytes, the file has ${f.size}`;
   return `${f.name}: HTTP ${status}`;
+}
+
+/** Whether the only thing wrong with an answer is that it ends early: then it is waited for like a refusal. */
+export function endsEarly(f, range, status, contentRange, length) {
+  const whole = status === 206 && range ? range[1] - range[0] : f.size;
+  return length < whole && answerProblem(f, range, status, contentRange, whole) === null;
 }
 
 export class GameFiles {
@@ -208,17 +213,25 @@ export class GameFiles {
   async get(f, range) {
     const arc = this.share && range && this.share.archives[f.name];
     if (arc) return this.assemble(arc, range, (src, a, b) => this.part(src, a, b));
-    let error = null, refresh = false;
+    let error = null, refresh = false, cut = 0;
     for (let t = 0; t < TRIES; t++) {
       if (t) await sleep(t * 500);
       try {
         const r = await readFile(this.url(f.name), range, refresh, f.size);
         const b = new Uint8Array(await r.arrayBuffer());
         const bad = answerProblem(f, range, r.status, r.headers.get('Content-Range'), b.length);
-        if (bad) { refresh = true; error = new Error(bad); continue; }
+        if (bad) {
+          refresh = true; error = new Error(bad);
+          if (endsEarly(f, range, r.status, r.headers.get('Content-Range'), b.length) && waitForRest(cut++)) t--;
+          continue;
+        }
         this.fetched.requests++; this.fetched.bytes += b.length;
         return b;
-      } catch (e) { error = e; if (/HTTP 404/.test(e.message)) break; }
+      } catch (e) {
+        error = e;
+        if (/HTTP 404/.test(e.message)) break;
+        if (e instanceof TypeError && waitForRest(cut++)) { refresh = true; t--; }     // the connection broke in the body
+      }
     }
     throw error;
   }
@@ -234,14 +247,18 @@ export class GameFiles {
       this.demand.last = [...this.demand.last.slice(-7), `${f.name}@${range[0]}+${range[1] - range[0]}`];
       return { bytes, whole: false };
     }
-    let refresh = false;
+    let refresh = false, cut = 0;
     for (let t = 0; t < TRIES; t++) {
       let x;
       try {
         x = readSync(this.url(f.name), range, refresh);
       } catch (e) { if (/HTTP 404/.test(e.message)) return null; continue; }
       const b = new Uint8Array(x.response);
-      if (answerProblem(f, range, x.status, x.getResponseHeader('Content-Range'), b.length)) { refresh = true; continue; }
+      if (answerProblem(f, range, x.status, x.getResponseHeader('Content-Range'), b.length)) {
+        refresh = true;
+        if (endsEarly(f, range, x.status, x.getResponseHeader('Content-Range'), b.length) && waitForRest(cut++)) t--;
+        continue;
+      }
       this.demand.requests++; this.demand.bytes += b.length; this.demand.ms += performance.now() - t0;
       this.demand.last = [...this.demand.last.slice(-7), range ? `${f.name}@${range[0]}+${range[1] - range[0]}` : f.name];
       return { bytes: b, whole: x.status === 200 };
@@ -299,17 +316,25 @@ export class GameFiles {
 
   async partFetch({ url, size }, a, b) {
     const f = { name: decodeURIComponent(url.replace(/^.*\//, '')), size };
-    let error = null, refresh = false;
+    let error = null, refresh = false, cut = 0;
     for (let t = 0; t < TRIES; t++) {
       if (t) await sleep(t * 500);
       try {
         const r = await readFile(url, [a, b], refresh, size);
         const bytes = new Uint8Array(await r.arrayBuffer());
         const bad = answerProblem(f, [a, b], r.status, r.headers.get('Content-Range'), bytes.length);
-        if (bad) { refresh = true; error = new Error(bad); continue; }
+        if (bad) {
+          refresh = true; error = new Error(bad);
+          if (endsEarly(f, [a, b], r.status, r.headers.get('Content-Range'), bytes.length) && waitForRest(cut++)) t--;
+          continue;
+        }
         if (r.status === 200) { this.sources.set(url, bytes); return bytes.subarray(a, b); }
         return bytes;
-      } catch (e) { error = e; if (/HTTP 404/.test(e.message)) break; }
+      } catch (e) {
+        error = e;
+        if (/HTTP 404/.test(e.message)) break;
+        if (e instanceof TypeError && waitForRest(cut++)) { refresh = true; t--; }     // the connection broke in the body
+      }
     }
     throw error;
   }
@@ -319,12 +344,16 @@ export class GameFiles {
     const kept = this.sources.get(url);
     if (kept) return kept.subarray(a, b);
     const f = { name: decodeURIComponent(url.replace(/^.*\//, '')), size };
-    let refresh = false;
+    let refresh = false, cut = 0;
     for (let t = 0; t < TRIES; t++) {
       let x;
       try { x = readSync(url, [a, b], refresh); } catch (e) { if (/HTTP 404/.test(e.message)) break; continue; }
       const bytes = new Uint8Array(x.response);
-      if (answerProblem(f, [a, b], x.status, x.getResponseHeader('Content-Range'), bytes.length)) { refresh = true; continue; }
+      if (answerProblem(f, [a, b], x.status, x.getResponseHeader('Content-Range'), bytes.length)) {
+        refresh = true;
+        if (endsEarly(f, [a, b], x.status, x.getResponseHeader('Content-Range'), bytes.length) && waitForRest(cut++)) t--;
+        continue;
+      }
       if (x.status === 200) { this.sources.set(url, bytes); return bytes.subarray(a, b); }
       return bytes;
     }

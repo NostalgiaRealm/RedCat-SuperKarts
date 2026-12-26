@@ -211,3 +211,11 @@ known (not verified beyond the absence of any reference in the discs' files). Th
 
 Test tools fixed on the way (not port defects): `site-check.mjs` did not know 2.1.0's `data-de/` and `assets-de/` cache rules and took the host's own `<meta>` tags (description, og:) in the live page for a wrong page; `check-wine-play.mjs` looked for the window's page only on its first CDP connection; `check-upgrade.mjs` used 2.2.0's MSAA control on the 2.1.0 build and a character change as "content not loaded before" (now the Duitsland circuit, opened by Alles ontgrendelen); `check-rate-limit.mjs` compared the kept archive bytes after its
 `--reopen` reload, which empties the worker's cache, and so always reported 0 runs; it now compares them first.
+
+## Downloads that end early (26 December 2026)
+
+- Symptom: A download that ended early (a 200 or 206 with too few bytes, or a broken connection) was not asked for again by itself. The port stopped with an error, asked the player or used the short data. Servers that limit requests cause this: Chromium joins a cached piece with a refused one and reports no error.
+- Correction: Too few bytes now count as a refusal: all downloads wait 1, 2, 4, 8, 16 and 30 seconds (or as long as Retry-After asks) and the file is asked for again, past the browser's cache. The player is asked only after the last attempt. Synchronous reads add `retry=...` to the address, because they cannot pass the cache in every browser.
+- Check: `node tools/check-short-answers.mjs [chromium|firefox|webkit]` runs the port's own download functions against a local server that cuts the first one or three answers. Passed in Playwright Chromium, Firefox and WebKit.
+- In the game: With every twentieth data answer cut in half (14 answers, local server, Chromium) a race in Nederland ran and was saved, the race in Duitsland started, and the kept files matched the release. With every fifth answer cut the first race had not started within 170 seconds, because each cut makes all downloads wait. The time limit also ended the check before its comparison of synchronous reads with a second run.
+- Not released yet.

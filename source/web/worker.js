@@ -41,7 +41,7 @@ import { drivable, readKeys, writeGameKeys, gameKeys, stuckInput } from '../inpu
 import { JOY_CENTRE } from '../input/shared-input.js';
 import { LiveVolume } from '../host/live-volume.js';
 import { GameFiles } from './game-files.js';
-import { fetchOk as gateFetch, share, onServerBusy } from './fetch-gate.js';
+import { fetchOk as gateFetch, share, onServerBusy, waitForRest } from './fetch-gate.js';
 import { TestBot } from '../host/bot.js';
 
 const TICK_MS = 25;
@@ -58,24 +58,32 @@ let busy = Promise.resolve();
 
 // the module and the lists through the download gate; a host's HTML page in their place is no answer
 const notHtml = (r) => !/text\/html/i.test(r.headers.get('Content-Type') || '');
-async function fetchOk(url, how) {
-  const r = await gateFetch(url, undefined, { accept: notHtml });
-  return r[how]();
+/** read(r) takes the body. One that ends early does not parse or compile: it is waited for and asked again. */
+async function fetchOk(url, read) {
+  for (let cut = 0; ; cut++) {
+    const r = await gateFetch(url, cut ? { cache: 'reload' } : undefined, { accept: notHtml });
+    try { return await read(r); }
+    catch (e) {
+      const short = e instanceof TypeError || e instanceof SyntaxError || e instanceof WebAssembly.CompileError;
+      if (!short || !waitForRest(cut)) throw e;
+    }
+  }
 }
+const json = (r) => r.json();
 
 /** The recompiled module (compiled once) and the game's files with their lists (source/web/game-files.js). */
 function module() {
   if (!kept.module) {
     kept.module = Promise.all([
-      fetchOk(page.url('game', 'rcskspel.meta.json'), 'json'),
-      fetchOk(page.url('game', 'rcskspel.codemap.bin'), 'arrayBuffer').then((b) => new Uint8Array(b)),
-      fetchOk(page.url('game', 'rcskspel.wasm'), 'arrayBuffer').then((b) => WebAssembly.compile(b)),
-      fetchOk(page.url('index'), 'json'),
+      fetchOk(page.url('game', 'rcskspel.meta.json'), json),
+      fetchOk(page.url('game', 'rcskspel.codemap.bin'), (r) => r.arrayBuffer()).then((b) => new Uint8Array(b)),
+      fetchOk(page.url('game', 'rcskspel.wasm'), (r) => r.arrayBuffer().then((b) => WebAssembly.compile(b))),
+      fetchOk(page.url('index'), json),
       // without the lists every first read is fetched while the game waits: slower, not wrong
       gateFetch(page.url('preload'), undefined, { accept: notHtml }).then((r) => r.json()).catch(() => null),
       // an edition that reads files shared with the Dutch one from data/ (game/de/share.json): without its map it cannot
       // be put together, so a failure here fails the race (its own files hold only what the Dutch ones lack)
-      page.urls.share ? fetchOk(page.url('share'), 'json') : null,
+      page.urls.share ? fetchOk(page.url('share'), json) : null,
     ]).then(([meta, codeMap, wasm, manifest, preload, share]) => {
       kept.files = new GameFiles((name) => page.url('data', encodeURIComponent(name)), manifest, preload,
         share ? { share, sharedUrl: (name) => page.url('shared', encodeURIComponent(name)) } : {});
