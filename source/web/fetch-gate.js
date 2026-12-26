@@ -132,6 +132,17 @@ export function waitForRest(cut, quiet = false) {
   return true;
 }
 
+/** A JSON file. A web page in its place is no answer. One that ends early does not parse: it is waited for and asked again. */
+export async function fetchJson(url, how) {
+  const accept = (r) => !/text\/html/i.test(r.headers.get('Content-Type') || '');
+  for (let cut = 0; ; cut++) {
+    const r = await fetchOk(url, cut ? { cache: 'reload' } : undefined, { ...how, accept });
+    try { return JSON.parse(await r.text()); } catch (e) {      // not r.json(): WebKit reports broken JSON with another kind of error
+      if (!(e instanceof TypeError || e instanceof SyntaxError) || !waitForRest(cut, how?.quiet)) throw e;
+    }
+  }
+}
+
 /**
  * The address for asking again after a short answer: a synchronous request cannot pass the cache in every browser
  * (WebKit and Firefox may hand back the short body they kept), another address does. Servers ignore the addition.
@@ -234,11 +245,19 @@ export function probeCss(el, name, url) {
  */
 let bundleList = null;
 export async function preloadScripts(base, entries) {
-  bundleList ||= fetchOk(new URL('bundles.json', base).href, undefined, { quiet: true, accept: (r) => !/text\/html/i.test(r.headers.get('Content-Type') || '') })
-    .then((r) => r.json(), () => null);
+  bundleList ||= fetchJson(new URL('bundles.json', base).href, { quiet: true }).catch(() => null);
   const list = await bundleList;
   if (!list) return 0;
   const files = [...new Set(entries.flatMap((e) => list[e] || []))];
-  await Promise.all(files.map(async (f) => { const r = await fetchOk(new URL(f, base).href, undefined, { accept: (x) => /javascript/i.test(x.headers.get('Content-Type') || 'javascript') }); await r.arrayBuffer(); }));
+  await Promise.all(files.map(async (f) => {
+    for (let cut = 0; ; cut++) {
+      const r = await fetchOk(new URL(f, base).href, cut ? { cache: 'reload' } : undefined, { accept: (x) => /javascript/i.test(x.headers.get('Content-Type') || 'javascript') });
+      try {
+        const b = await r.arrayBuffer();
+        if (r.headers.get('Content-Encoding') || b.byteLength >= Number(r.headers.get('Content-Length'))) return;
+      } catch (e) { if (!(e instanceof TypeError)) throw e; }   // the connection broke
+      if (!waitForRest(cut)) throw new Error(`${f}: incomplete download`);
+    }
+  }));
   return files.length;
 }

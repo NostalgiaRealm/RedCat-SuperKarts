@@ -26,7 +26,7 @@ import {t} from './locale.js';
 import {readSettings,writeSettings,renderDimensions,autoPixelBudget,chooseMultisampleCount,SCALE_STOPS,scaleLabel} from './menu/settings.js';
 import {GAME_VERSION} from './version.js';
 // recomp (2.2.0): every download through one gate that waits out a host's 429 or 503 (web-host-request-limits.md)
-import {fetchOk,onServerBusy,retryElements,probeCss,preloadScripts} from './web/fetch-gate.js';
+import {fetchJson,onServerBusy,retryElements,probeCss,preloadScripts} from './web/fetch-gate.js';
 import {MoviePlayback} from './menu/movie-playback.js';
 import {InputController,nativeIntroSkipKey} from './menu/input.js';
 import {NativeMenu} from './menu/native-menu.js';
@@ -433,7 +433,7 @@ async function showHelp(topicId){
   helpSession=session;helpReturn=closeHelp;
   page='help';base(t('help'),null);
   try{
-    helpData||=await fetchOk(asset('help/topics.json')).then(r=>r.json(),e=>{throw Error('Original help: '+e.message);});
+    helpData||=await fetchJson(asset('help/topics.json')).catch(e=>{throw Error('Original help: '+e.message);});
     if(helpSession!==session||page!=='help')return;
     const context=typeof topicId==='string'?topicId:nativeHelpContext(previous,{playMode})??1;
     helpViewer=new HelpViewer(helpData,context,{screen,button,onClose:closeHelp});
@@ -903,7 +903,7 @@ window.rcsk={get state(){return {mode,page,selection:{...selection},settings:{..
 // recomp: the gate's notice ("waiting for the server") for the menu's downloads and the race worker's ('busy'); an image,
 // sound or movie that fails tries again through it (retryElements, probeCss in button())
 onServerBusy(ms=>message(t('serverBusy',{seconds:Math.ceil(ms/1000)})));retryElements(document);
-const okJson=url=>fetchOk(url,undefined,{accept:r=>!/text\/html/i.test(r.headers.get('Content-Type')||'')}).catch(error=>{console.error(error);return {ok:false};});
+const okJson=url=>fetchJson(url).then(value=>({ok:true,json:()=>value})).catch(error=>{console.error(error);return {ok:false};});
 try{const [r,m,c,a]=await Promise.all([okJson(asset('ui/forms.json')),okJson(asset('menu/manifest.json')),okJson(asset('config.json')),okJson(asset('manifest.json'))]);if(r.ok&&m.ok){forms=await r.json();nativeMenu=new NativeMenu(forms,await m.json(),commonPress);}if(c.ok)configs=await c.json();
   // recomp: the German menu program reads its briefings and picture table from DU brief.dat and DU shellimg.dat
   // (their names are in its strings; original-source-de/menu-differences.md); the plain shellimg.dat on its disc is unused

@@ -9,7 +9,7 @@
 //   saves   the prefix of this edition's saves in localStorage: the Dutch ones keep the keys they always had (shared with
 //           the JS reconstruction at classic/), the German ones live apart (rcsk.de.*), as Alex keeps a save per language.
 //           The settings (rcsk.settings.v1: keys, volumes, display) are shared by both, as Alex's display settings are.
-import { fetchOk } from './web/fetch-gate.js';
+import { fetchJson } from './web/fetch-gate.js';
 
 export const EDITIONS = Object.freeze({
   nl: { id: 'nl', name: 'Nederlands', html: 'nl', lang: 'dutch', assets: 'assets/', data: 'data/', index: 'game/files.json', preload: 'game/preload.json', saves: 'rcsk.' },
@@ -25,8 +25,7 @@ export async function useEdition(id) {
   own = null;
   if (current.assets !== 'assets/') {
     try {
-      const r = await fetchOk(current.assets + 'shared.json', undefined, { accept: (x) => !/text\/html/i.test(x.headers.get('Content-Type') || '') });
-      const j = await r.json(); own = new Set(Array.isArray(j) ? j : j.paths || j.shared || []);
+      const j = await fetchJson(current.assets + 'shared.json'); own = new Set(Array.isArray(j) ? j : j.paths || j.shared || []);
     } catch (e) { /* none: every path the edition's own */ }
   }
   document.documentElement.lang = current.html;

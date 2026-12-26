@@ -69,14 +69,19 @@ async function fetchOk(url, read) {
     }
   }
 }
-const json = (r) => r.json();
+const json = async (r) => JSON.parse(await r.text());      // not r.json(): WebKit reports broken JSON with another kind of error
 
 /** The recompiled module (compiled once) and the game's files with their lists (source/web/game-files.js). */
 function module() {
   if (!kept.module) {
+    const lists = fetchOk(page.url('game', 'rcskspel.meta.json'), json);
     kept.module = Promise.all([
-      fetchOk(page.url('game', 'rcskspel.meta.json'), json),
-      fetchOk(page.url('game', 'rcskspel.codemap.bin'), (r) => r.arrayBuffer()).then((b) => new Uint8Array(b)),
+      lists,
+      fetchOk(page.url('game', 'rcskspel.codemap.bin'), async (r) => {      // one that ends early shows only by its size
+        const b = new Uint8Array(await r.arrayBuffer());
+        if (b.length < (await lists).codeMapBytes) throw new TypeError('incomplete download');
+        return b;
+      }),
       fetchOk(page.url('game', 'rcskspel.wasm'), (r) => r.arrayBuffer().then((b) => WebAssembly.compile(b))),
       fetchOk(page.url('index'), json),
       // without the lists every first read is fetched while the game waits: slower, not wrong
