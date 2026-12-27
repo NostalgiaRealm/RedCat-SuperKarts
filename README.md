@@ -1,8 +1,8 @@
 # RedCat SuperKarts, recompiled
 
-**Version 2.2.5** puts the text, RedCat and the buttons of the menu’s small windows back inside their frame. The game opens on the Nederland starting grid. Choose RedCat for Nederlands or Brutus for Deutsch. Brutus’s complete head and both ears are visible on the German kart.
+**Version 2.2.6** asks again by itself when a download ends early. The game opens on the Nederland starting grid. Choose RedCat for Nederlands or Brutus for Deutsch. Brutus’s complete head and both ears are visible on the German kart.
 
-[Play in the browser](https://games.nostalgiarealm.com/redcatsuperkarts/) · [GitHub downloads](https://github.com/NostalgiaRealm/RedCat-SuperKarts/releases/tag/v2.2.5) · [GitLab downloads](https://gitlab.com/Nostalgia_Realm/RedCat-SuperKarts/-/releases/v2.2.5) · [Release notes](docs/releases/2.2.5.md) · [Changelog](CHANGELOG.md)
+[Play in the browser](https://games.nostalgiarealm.com/redcatsuperkarts/) · [GitHub downloads](https://github.com/NostalgiaRealm/RedCat-SuperKarts/releases/tag/v2.2.6) · [GitLab downloads](https://gitlab.com/Nostalgia_Realm/RedCat-SuperKarts/-/releases/v2.2.6) · [Release notes](docs/releases/2.2.6.md) · [Changelog](CHANGELOG.md)
 
 The chooser checks cover both editions, desktop and phone layouts, and saved profiles. Driving checks cover the first Dutch Adventure event and a QuickRace smoke test on each circuit. [Release tests and screenshots](docs/functional-parity.md#225). [Build the desktop apps](docs/building.md#from-a-clone-of-the-release-tag) or [host the browser export](docs/hosting.md#on-a-server-of-your-own).
 

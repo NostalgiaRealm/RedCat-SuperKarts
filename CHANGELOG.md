@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.2.6 — 2026-12-27
+
+- **Fixed:** when a download ended early or the connection broke, loading could stop or ask you to try again. In Firefox it could stay on the loading screen. The game now waits and asks again by itself.
+
+[Release notes](docs/releases/2.2.6.md).
+
 ## 2.2.5 — 2026-12-24
 
 - **Small windows in the menus:** in the Ja/Nee and Ja/Nein windows, the notices and the name entry, RedCat, the text and the buttons stuck out of the blue frame, and the window was about twice as large as the menu it belongs to. Everything is inside the frame again, at the size of the menu. The key settings and the two panels of Instellingen had the same narrow frame. Both editions. Reported by a player.
